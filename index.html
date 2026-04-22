@@ -1,0 +1,2221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>项目甘特图</title>
+<style>
+/* ========== 设计变量 ========== */
+:root{
+ --primary:#1B6BFF;--bg:#F5F7FA;--white:#FFF;--border:#EBEDF0;
+ --text-1:#111;--text-2:#444;--text-3:#999;
+ --green:#00B42A;--orange:#FF7D00;--red:#F53F3F;--today:#FF4D4F;
+ --ms-bg:#F8F9FB;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{font-family:-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif;background:var(--bg);color:var(--text-1);font-size:13px;display:flex;flex-direction:column}
+
+/* ========== 滚动条 ========== */
+*{scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.15) transparent}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(0,0,0,.15);border-radius:3px}
+
+/* ========== Header ========== */
+.header{background:linear-gradient(135deg,#1a1f36 0%,#2d3561 100%);height:56px;display:flex;align-items:center;padding:0 20px;flex-shrink:0;position:relative}
+.header__title{font-size:16px;font-weight:600;flex:1;color:#fff;display:flex;align-items:center;gap:8px}
+.header__link{font-size:12px;color:rgba(255,255,255,.7);text-decoration:none;padding:4px 10px;border:1px solid rgba(255,255,255,.2);border-radius:4px}
+.header__link:hover{border-color:rgba(255,255,255,.4);color:#fff}
+.header__avatar{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.2);color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center;margin-left:12px;flex-shrink:0;font-weight:500}
+
+/* ========== Tab 栏 ========== */
+.tabs{background:var(--white);display:flex;align-items:center;padding:0 16px;gap:0;flex-shrink:0;position:relative;border-bottom:1px solid var(--border)}
+.tab{display:flex;align-items:center;gap:5px;padding:8px 14px;font-size:13px;color:var(--text-3);cursor:pointer;border:none;background:none;font-family:inherit;font-weight:400;position:relative;transition:color .15s}
+.tab:hover{color:var(--text-2)}
+.tab.active{font-size:14px;font-weight:600;color:var(--text-1)}
+.tab__bar{position:absolute;bottom:-1px;left:14px;right:14px;height:2px;background:var(--primary);border-radius:1px;transition:left .2s,right .2s,opacity .2s;opacity:0}
+.tab.active .tab__bar{opacity:1}
+.tab svg{width:16px;height:16px;flex-shrink:0}
+
+/* ========== Toolbar ========== */
+.toolbar{background:var(--white);box-shadow:0 1px 3px rgba(0,0,0,.04);padding:8px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex-shrink:0}
+.toolbar__group{display:flex;align-items:center;gap:4px}
+.toolbar__label{font-size:11px;color:var(--text-3)}
+.toolbar__select{padding:4px 24px 4px 26px;border:1px solid var(--border);border-radius:4px;font-size:12px;font-family:inherit;background:var(--white);color:var(--text-1);outline:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' stroke='%23999' stroke-width='2' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 6px center;cursor:pointer;position:relative}
+.toolbar__select:focus{border-color:var(--primary)}
+.toolbar__group--filter{position:relative}
+.toolbar__filter-icon{position:absolute;left:6px;top:50%;transform:translateY(-50%);pointer-events:none;z-index:1}
+.legend{position:fixed;right:16px;bottom:16px;background:var(--white);box-shadow:0 2px 8px rgba(0,0,0,.1);border-radius:8px;padding:10px 12px;font-size:11px;color:var(--text-2);z-index:100;min-width:140px}
+.legend__title{font-size:11px;font-weight:600;color:var(--text-1);margin-bottom:6px;cursor:pointer;display:flex;align-items:center;justify-content:space-between}
+.legend__arrow{font-size:10px;color:var(--text-3);transition:transform .2s}
+.legend__arrow.collapsed{transform:rotate(-90deg)}
+.legend__body{overflow:hidden;transition:max-height .2s ease}
+.legend__body.collapsed{max-height:0!important}
+.legend__item{display:flex;align-items:center;gap:6px;margin-bottom:3px}
+.legend__swatch{width:20px;height:10px;border-radius:2px;flex-shrink:0}
+.legend__swatch--hatch{background:repeating-linear-gradient(45deg,#ddd 0,#ddd 2px,transparent 2px,transparent 4px)}
+.legend__swatch--dashed{border:1.5px dashed var(--red);background:rgba(245,63,63,.12)}
+.toolbar__sep{width:1px;height:18px;background:var(--border)}
+.toolbar__hint{font-size:12px;color:var(--text-3)}
+.toolbar__input{padding:3px 6px;border:1px solid var(--border);border-radius:4px;font-size:11px;font-family:inherit;color:var(--text-1);outline:none;background:var(--white);width:140px}
+.toolbar__input:focus{border-color:var(--primary)}
+.toolbar__input::placeholder{color:var(--text-4)}
+.btn-group{display:flex;border:1px solid var(--border);border-radius:16px;overflow:hidden}
+.btn-group__btn{padding:3px 10px;font-size:12px;border:none;background:var(--white);color:var(--text-3);cursor:pointer;font-family:inherit;border-right:1px solid var(--border)}
+.btn-group__btn:last-child{border-right:none}
+.btn-group__btn:hover{background:var(--bg);color:var(--text-1)}
+.btn-group__btn.active{background:var(--primary);color:#fff}
+
+/* ========== Main ========== */
+.main{flex:1;display:flex;overflow:hidden}
+
+/* ========== Left Panel ========== */
+.panel-left{display:flex;flex-direction:column;background:var(--white);box-shadow:1px 0 3px rgba(0,0,0,.04);flex-shrink:0}
+.list-header{display:flex;border-bottom:2px solid var(--border);min-height:52px;font-size:11px;color:var(--text-3);font-weight:500;background:var(--bg);align-items:flex-end}
+.list-header__col{display:flex;align-items:center;justify-content:center}
+.col-name{min-width:100px;padding:0 8px;justify-content:flex-start!important}
+.col-date{width:120px}.col-days{width:50px}.col-resource{width:80px}.col-status{width:40px}
+.list-body{flex:1;overflow-y:auto;scrollbar-gutter:stable}
+
+/* Project Row */
+.project-row{display:flex;align-items:center;border-bottom:1px solid var(--border);cursor:pointer;height:38px;border-left:3px solid transparent}
+.project-row:hover{background:var(--bg);border-left-color:var(--primary)}
+.project-row.expanded{background:#FAFBFD;border-left-color:var(--primary)}
+
+/* Node Row */
+.node-row{display:flex;align-items:center;height:30px;border-bottom:1px solid rgba(0,0,0,.03)}
+.node-row.selected,.gantt-node.selected{background:rgba(27,107,255,.06)!important}
+.node-row.selected{border-left:2px solid var(--primary)}
+.node-row.milestone{background:var(--ms-bg)}
+.node-row.task{background:var(--white);cursor:pointer;border-left:3px solid transparent}
+.node-row.task:hover{background:#FAFBFD;border-left-color:var(--primary)}
+.node-row.hidden{display:none}
+
+/* Expand Arrow Button */
+.expand-btn{width:16px;height:16px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;border:none;background:transparent;transition:background .15s}
+.expand-btn:hover{background:var(--bg)}
+.expand-btn svg{width:10px;height:10px;transition:transform .2s}
+.expand-btn.open svg{transform:rotate(90deg)}
+
+/* ========== Resizer ========== */
+.resizer{width:4px;background:var(--border);cursor:col-resize;flex-shrink:0;transition:background .15s}
+.resizer:hover,.resizer.dragging{background:var(--primary)}
+.res-view-btn{padding:2px 10px;font-size:11px;border-radius:4px;border:1px solid var(--border);background:var(--white);color:var(--text-2);cursor:pointer}
+.res-view-btn.active{background:#1B6BFF;color:#fff;border-color:#1B6BFF}
+
+/* ========== Right Panel ========== */
+.panel-right{flex:1;overflow:auto;background:var(--white);position:relative;scrollbar-gutter:stable}
+.gantt{display:flex;flex-direction:column;position:relative}
+.gantt-head{border-bottom:2px solid var(--border);position:sticky;top:0;background:var(--white);z-index:10}
+.gantt-row{height:38px;border-bottom:1px solid var(--border);position:relative}
+.gantt-node{height:30px;border-bottom:1px solid rgba(0,0,0,.03);position:relative}
+.gantt-node.hidden{display:none}
+
+/* Gantt bar */
+.gantt-bar{height:22px;border-radius:6px;position:absolute;display:flex;align-items:center;padding:0 6px;font-size:10px;color:#fff;overflow:hidden;white-space:nowrap}
+.gantt-bar--project{background:var(--primary)}
+.gantt-bar--task{background:var(--primary)}
+.gantt-bar--milestone{background:var(--orange)}
+.gantt-bar__progress{height:100%;border-radius:6px;position:absolute;left:0;top:0;background:rgba(255,255,255,.2)}
+.gantt-bar--project .gantt-bar__progress{box-shadow:0 1px 4px rgba(27,107,255,.15)}
+
+/* ========== Modal ========== */
+.modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:200;display:none;align-items:center;justify-content:center}
+.modal-mask.open{display:flex}
+.modal{background:var(--white);border-radius:12px;width:440px;box-shadow:0 12px 40px rgba(0,0,0,.15)}
+.modal__head{padding:16px 20px;display:flex;align-items:center;justify-content:space-between}
+.modal__head h3{font-size:15px;font-weight:500}
+.modal__close{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-3)}
+.modal__close:hover{background:var(--bg)}
+.modal__body{padding:0 20px 16px}
+.modal__row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)}
+.modal__row:last-child{border-bottom:none}
+.modal__label{font-size:12px;color:var(--text-3)}
+.modal__value{font-size:12px;color:var(--text-1);text-align:right}
+.modal__foot{padding:12px 20px 16px;display:flex;justify-content:flex-end}
+.modal__btn{padding:6px 14px;border-radius:4px;font-size:12px;cursor:pointer;border:1px solid var(--border);background:var(--white);color:var(--text-2);font-family:inherit}
+.modal__btn:hover{background:var(--bg)}
+
+/* ========== Common ========== */
+.tag{display:inline-block;font-size:10px;padding:1px 5px;border-radius:2px;margin-left:4px}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:var(--text-3);gap:8px;font-size:13px}
+
+/* View containers */
+.view-container{flex:1;display:flex;overflow:hidden}
+.view-container.hidden{display:none}
+
+/* ========== Timeline ========== */
+.gantt-timeline{display:flex;flex-direction:column;position:relative;height:100%}
+.gantt-timeline__head{position:sticky;top:0;background:var(--bg);z-index:10;display:flex;flex-direction:column}
+.gantt-timeline__row{display:flex;min-height:26px}
+.gantt-timeline__row--year{border-bottom:1px solid var(--border)}
+.gantt-timeline__cell{text-align:center;font-size:11px;color:var(--text-3);border-left:1px solid rgba(0,0,0,.04);display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gantt-timeline__grid{flex:1;position:relative;overflow:hidden}
+.gantt-timeline__grid>div{position:absolute;top:0;bottom:0;border-left:1px solid rgba(0,0,0,.04)}
+.gantt-today-line{position:absolute;top:0;bottom:0;width:2px;background:var(--today);z-index:8}
+.gantt-today-label{position:absolute;top:58px;left:4px;font-size:10px;background:#FFF0F0;color:var(--today);padding:1px 5px;border-radius:3px;white-space:nowrap;z-index:12}
+.calendar-panel{position:fixed;background:var(--white);border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.1);z-index:500;display:none;padding:12px}
+.calendar-panel.open{display:block}
+.calendar-shortcuts{display:flex;gap:6px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.calendar-shortcuts button{padding:4px 10px;font-size:11px;border:1px solid var(--border);border-radius:4px;background:var(--white);color:var(--text-2);cursor:pointer;font-family:inherit}
+.calendar-shortcuts button:hover{border-color:var(--primary);color:var(--primary)}
+.calendar-body{display:flex;gap:16px}
+.calendar-month{flex:1}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.cal-head__title{font-size:13px;font-weight:500;color:var(--text-1)}
+.cal-head__nav{width:24px;height:24px;border:none;background:none;cursor:pointer;color:var(--text-3);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:14px}
+.cal-head__nav:hover{background:var(--bg);color:var(--text-1)}
+.cal-weekdays{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11px;color:var(--text-3);margin-bottom:4px}
+.cal-days{display:grid;grid-template-columns:repeat(7,1fr);gap:0}
+.cal-day{width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:12px;border-radius:50%;cursor:pointer;margin:1px auto;transition:background .1s}
+.cal-day:hover{background:rgba(27,107,255,.1)}
+.cal-day.other{color:var(--text-3);opacity:.4;cursor:default}
+.cal-day.other:hover{background:none}
+.cal-day.today::after{content:'';position:absolute;bottom:2px;width:4px;height:4px;border-radius:50%;background:var(--primary)}
+.cal-day.today{position:relative}
+.cal-day.in-range{background:rgba(27,107,255,.08);border-radius:0}
+.cal-day.start,.cal-day.end{background:var(--primary);color:#fff;font-weight:500;border-radius:50%}
+.cal-day.start.in-range{border-radius:50% 0 0 50%}
+.cal-day.end.in-range{border-radius:0 50% 50% 0}
+.cal-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
+.calendar-btn-cancel,.calendar-btn-ok{padding:5px 14px;border-radius:4px;font-size:12px;cursor:pointer;font-family:inherit;border:1px solid var(--border);background:var(--white);color:var(--text-2)}
+.calendar-btn-cancel:hover{background:var(--bg)}
+.calendar-btn-ok{background:var(--primary);color:#fff;border-color:var(--primary)}
+.calendar-btn-ok:hover{filter:brightness(.9)}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="header__title">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><rect x="2" y="2" width="9" height="9" rx="2" fill="rgba(255,255,255,.85)"/><rect x="13" y="2" width="9" height="9" rx="2" fill="rgba(255,255,255,.5)"/><rect x="2" y="13" width="9" height="9" rx="2" fill="rgba(255,255,255,.5)"/><rect x="13" y="13" width="9" height="9" rx="2" fill="rgba(255,255,255,.25)"/></svg>
+    爱工匠 · 项目管理
+  </div>
+  <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
+    <div style="display:flex;align-items:center;gap:8px">
+      <div style="text-align:right">
+        <div style="font-size:13px;color:#fff;font-weight:500">陈志远</div>
+        <div style="font-size:10px;color:rgba(255,255,255,.5);margin-top:1px">项目经理 · 爱工匠号 AJ20240001</div>
+      </div>
+      <div class="header__avatar">陈</div>
+    </div>
+    <div style="width:1px;height:24px;background:rgba(255,255,255,.15)"></div>
+    <a href="javascript:void(0)" onclick="showHeaderMenu()" class="header__link" style="font-size:12px;color:rgba(255,255,255,.6);border:none;padding:0;cursor:pointer">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="vertical-align:middle"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" fill="currentColor"/></svg>
+    </a>
+    <a href="javascript:void(0)" onclick="exportHTML()" class="header__link" style="display:flex;align-items:center;gap:4px">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      导出
+    </a>
+    <a href="javascript:void(0)" onclick="if(confirm('确定退出登录？'))location.reload()" class="header__link">退出</a>
+  </div>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+ <button class="tab active" data-tab="gantt">
+  <svg viewBox="0 0 16 16" fill="none"><rect x="1" y="8" width="3" height="7" rx="1" fill="currentColor" opacity=".6"/><rect x="5.5" y="5" width="3" height="10" rx="1" fill="currentColor" opacity=".8"/><rect x="10" y="1" width="3" height="14" rx="1" fill="currentColor"/></svg>
+  甘特图
+  <span class="tab__bar"></span>
+ </button>
+ <button class="tab" data-tab="resource">
+  <svg viewBox="0 0 16 16" fill="none"><circle cx="5" cy="4" r="2.5" stroke="currentColor" stroke-width="1.2"/><circle cx="11" cy="4" r="2.5" stroke="currentColor" stroke-width="1.2"/><path d="M1 13.5c0-2.2 1.8-4 4-4s4 1.8 4 4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M7 13.5c0-2.2 1.8-4 4-4s4 1.8 4 4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+  资源视角
+  <span class="tab__bar"></span>
+ </button>
+</div>
+
+<!-- Toolbar -->
+<div class="toolbar">
+ <div class="toolbar__group">
+  <span class="toolbar__label">项目类型</span>
+  <select class="toolbar__select" id="fCat"><option value="">全部类型</option></select>
+ </div>
+ <div class="toolbar__sep"></div>
+ <div class="toolbar__group">
+  <span class="toolbar__label">项目经理</span>
+  <select class="toolbar__select" id="fMgr"><option value="">全部经理</option></select>
+ </div>
+ <div class="toolbar__sep"></div>
+ <div class="toolbar__group" id="statusGroup">
+  <span class="toolbar__label">状态</span>
+  <select class="toolbar__select" id="fSt">
+   <option value="">全部状态</option>
+   <option value="running">进行中</option>
+   <option value="done">已完成</option>
+  </select>
+ </div>
+ <div class="toolbar__sep" id="statusSep"></div>
+ <div class="toolbar__group" style="position:relative">
+  <span class="toolbar__label">时间范围</span>
+  <div class="btn-group" id="timeGroup">
+   <button class="btn-group__btn" data-v="1">近1月</button>
+   <button class="btn-group__btn active" data-v="3">近3月</button>
+   <button class="btn-group__btn" data-v="6">近6月</button>
+   <button class="btn-group__btn" data-v="12">近1年</button>
+   <button class="btn-group__btn" data-v="custom">自定义</button>
+  </div>
+ </div>
+ <span id="dateRange" style="display:none;font-size:11px;color:var(--text-2);cursor:pointer;margin-left:4px"></span>
+ <div class="calendar-panel" id="calPanel">
+  <div class="calendar-shortcuts">
+   <button onclick="calShortcut('month')">本月</button>
+   <button onclick="calShortcut('quarter')">近3月</button>
+   <button onclick="calShortcut('half')">近半年</button>
+  </div>
+  <div class="calendar-body">
+   <div class="calendar-month" id="calLeft"></div>
+   <div class="calendar-month" id="calRight"></div>
+  </div>
+  <div class="calendar-footer">
+   <button class="calendar-btn-cancel" onclick="calClose()">取消</button>
+   <button class="calendar-btn-ok" onclick="calConfirm()">确定</button>
+  </div>
+ </div>
+ <div class="toolbar__sep"></div>
+ <div class="toolbar__sep"></div>
+ <input class="toolbar__input" id="searchName" placeholder="搜索项目名称" oninput="render()">
+ <input class="toolbar__input" id="searchMember" placeholder="搜索项目成员" oninput="render()">
+ <span class="toolbar__hint" id="hint"></span>
+ <button class="toolbar__select" id="toggleAllBtn" style="padding:4px 10px;font-size:12px;cursor:pointer;margin-left:8px" onclick="toggleAll()">全部展开</button>
+ <div class="btn-group" style="margin-left:auto" id="scaleGroup">
+  <button class="btn-group__btn" data-v="day">日</button>
+  <button class="btn-group__btn active" data-v="month">月</button>
+ </div>
+ <div class="btn-group" style="margin-left:auto;display:none" id="resViewGroup">
+  <button class="btn-group__btn res-view-btn active" data-resview="day" onclick="setResView('day')">日</button>
+  <button class="btn-group__btn res-view-btn" data-resview="month" onclick="setResView('month')">月</button>
+ </div>
+</div>
+
+<!-- Main -->
+<div class="main">
+ <!-- 甘特图视图 -->
+ <div class="view-container" id="ganttView">
+  <div class="panel-left" id="panelLeft">
+   <div class="list-header">
+    <div class="list-header__col col-name" style="flex:1;min-width:100px">名称</div>
+    <div class="list-header__col col-date">计划时间</div>
+    <div class="list-header__col col-days">工期</div>
+    <div class="list-header__col col-resource">资源</div>
+    <div class="list-header__col col-status">状态</div>
+   </div>
+   <div class="list-body" id="listBody">
+    <div class="empty">暂无项目数据</div>
+   </div>
+  </div>
+  <div class="resizer" id="resizer"></div>
+  <div class="panel-right" id="panelRight">
+   <div class="gantt" id="ganttChart">
+    <div class="empty">暂无项目数据</div>
+   </div>
+  </div>
+ </div>
+
+ <!-- 资源视角视图 -->
+ <div class="view-container hidden" id="resourceView" style="background:var(--white)">
+  <div class="panel-left" id="panelLeft2">
+   <div class="list-header" id="resListHeader">
+    <div class="list-header__col col-name" id="rh1" style="flex:1;min-width:100px">资源</div>
+    <div class="list-header__col col-date" id="rh2">项目数</div>
+    <div class="list-header__col col-days" id="rh3">打卡天数</div>
+    <div class="list-header__col col-resource" id="rh4">打卡工时</div>
+    <div class="list-header__col col-status" id="rh5">状态</div>
+   </div>
+   <div class="list-body" id="listBody2">
+    <div class="empty">暂无资源数据</div>
+   </div>
+  </div>
+  <div class="resizer" id="resizer2"></div>
+  <div class="panel-right" id="panelRight2" style="background:var(--white)">
+   <div class="gantt" id="resourceChart">
+    <div class="empty">暂无资源数据</div>
+   </div>
+  </div>
+ </div>
+</div>
+
+<!-- Modal -->
+<div class="legend" id="legendBox">
+ <div class="legend__title" onclick="toggleLegend()">图例 <span class="legend__arrow" id="legendArrow">▼</span></div>
+ <div class="legend__body" id="legendBody">
+ <div id="ganttLegend">
+ <div class="legend__item"><div class="legend__swatch" style="background:rgba(27,107,255,.08);border:1.5px solid rgba(27,107,255,.3)"></div>项目计划范围</div>
+ <div class="legend__item"><div class="legend__swatch" style="background:#1B6BFF"></div>进行中（已打卡）</div>
+ <div class="legend__item"><div class="legend__swatch" style="background:#00B42A"></div>已完成</div>
+ <div class="legend__item"><div class="legend__swatch" style="background:#E8EBF0"></div>未打卡</div>
+ <div class="legend__item"><div class="legend__swatch" style="background:repeating-linear-gradient(45deg,#FF9500 0,#FF9500 2px,rgba(255,149,0,.15) 2px,rgba(255,149,0,.15) 4px)"></div>延迟开工</div>
+ <div class="legend__item"><div class="legend__swatch" style="background:rgba(255,125,0,.4)"></div>超期执行</div>
+ <div class="legend__item"><div class="legend__swatch legend__swatch--dashed"></div>超出项目范围</div>
+ <div class="legend__item"><div class="legend__swatch" style="background:rgba(255,125,0,.65)"></div>工时超负荷（>8h）</div>
+ <div class="legend__item"><div style="width:6px;height:6px;background:#FF7D00;border-radius:50%;flex-shrink:0"></div>人员冲突（同天多工单）</div>
+ <div class="legend__item"><div style="width:10px;height:10px;background:#1B6BFF;transform:rotate(45deg);flex-shrink:0"></div>已完成里程碑</div>
+ </div>
+ <div id="resLegend" style="display:none">
+ <div class="legend__item"><div class="legend__swatch" style="background:rgba(27,107,255,.65)"></div>已打卡（进行中）</div>
+ <div class="legend__item"><div class="legend__swatch" style="background:rgba(0,180,42,.65)"></div>已打卡（已完成）</div>
+ <div class="legend__item"><div class="legend__swatch" style="background:#E8EBF0"></div>有计划未打卡</div>
+ <div class="legend__item"><div class="legend__swatch" style="background:repeating-linear-gradient(45deg,#FF9500 0,#FF9500 2px,rgba(255,149,0,.15) 2px,rgba(255,149,0,.15) 4px)"></div>延迟开工（仅工单行）</div>
+ <div class="legend__item"><div class="legend__swatch" style="background:rgba(255,125,0,.65)"></div>工时超负荷（>8h）</div>
+ <div class="legend__item"><div style="width:6px;height:6px;background:#FF7D00;border-radius:50%;flex-shrink:0"></div>人员冲突（同天多工单）</div>
+ </div>
+ </div>
+</div>
+
+<div class="modal-mask" id="modalMask">
+ <div class="modal">
+  <div class="modal__head">
+   <h3 id="modalTitle">工单详情</h3>
+   <div class="modal__close" onclick="closeModal()">✕</div>
+  </div>
+  <div class="modal__body" id="modalBody"></div>
+  <div class="modal__foot">
+   <button class="modal__btn" onclick="closeModal()">关闭</button>
+  </div>
+ </div>
+</div>
+
+<script>
+// ========== 模拟数据 ==========
+var P = [
+ {id:1,nm:'离心泵修复工程',s:'2026-02-10',e:'2026-04-20',cat:'检维修',mgr:'陈工',pct:45,nds:[
+  {t:'m',nm:'立项',d:'2026-02-10',st:'done'},
+  {t:'m',nm:'开工',d:'2026-02-18',st:'done'},
+  {t:'k',nm:'设备拆解',s:'2026-02-18',e:'2026-02-28',st:'done',as:'刘班长、张技工',logs:[{d:'2026-02-18',h:5},{d:'2026-02-19',h:5},{d:'2026-02-20',h:5},{d:'2026-02-21',h:5},{d:'2026-02-24',h:5},{d:'2026-02-25',h:5},{d:'2026-02-26',h:8},{d:'2026-02-27',h:8},{d:'2026-02-28',h:8}]},
+  {t:'k',nm:'叶轮检测与测绘',s:'2026-02-25',e:'2026-03-10',st:'done',as:'王检测、张技工',logs:[{d:'2026-02-25',h:8},{d:'2026-02-26',h:8},{d:'2026-02-27',h:8},{d:'2026-02-28',h:8},{d:'2026-03-03',h:8},{d:'2026-03-04',h:8},{d:'2026-03-05',h:8},{d:'2026-03-06',h:8},{d:'2026-03-07',h:8},{d:'2026-03-09',h:8},{d:'2026-03-10',h:8}]},
+  {t:'k',nm:'轴系修复与更换轴承',s:'2026-03-08',e:'2026-03-25',st:'running',as:'刘班长、赵焊工',logs:[{d:'2026-03-10',h:5},{d:'2026-03-11',h:5},{d:'2026-03-12',h:5},{d:'2026-03-13',h:5},{d:'2026-03-14',h:5},{d:'2026-03-17',h:5},{d:'2026-03-18',h:5},{d:'2026-03-19',h:5}]},
+  {t:'k',nm:'叶轮动平衡调试',s:'2026-03-20',e:'2026-04-05',st:'running',as:'王检测、刘班长',logs:[{d:'2026-03-24',h:8},{d:'2026-03-25',h:8},{d:'2026-03-26',h:8}]},
+  {t:'k',nm:'密封更换与管路修复',s:'2026-04-01',e:'2026-04-10',st:'running',as:'赵焊工、李师傅',logs:[{d:'2026-04-08',h:8},{d:'2026-04-09',h:8}]},
+  {t:'k',nm:'整机回装与试运行',s:'2026-04-08',e:'2026-04-18',st:'pending',as:'刘班长、张技工、周师傅',logs:[]},
+  {t:'m',nm:'完工',d:null,st:'pending'},{t:'m',nm:'签收',d:null,st:'pending'},{t:'m',nm:'开票',d:null,st:'pending'},{t:'m',nm:'回款',d:null,st:'pending'},{t:'m',nm:'项目完结',d:null,st:'pending'},
+ ]},
+ {id:2,nm:'散货船船体环氧涂装',s:'2026-03-01',e:'2026-06-30',cat:'环氧涂装',mgr:'孙工',pct:15,nds:[
+  {t:'m',nm:'立项',d:'2026-03-01',st:'done'},{t:'m',nm:'开工',d:'2026-03-10',st:'done'},
+  {t:'k',nm:'船体表面喷砂除锈',s:'2026-03-10',e:'2026-03-25',st:'done',as:'周喷砂班、吴师傅',logs:[{d:'2026-03-10',h:8},{d:'2026-03-11',h:8},{d:'2026-03-12',h:8},{d:'2026-03-13',h:8},{d:'2026-03-14',h:8},{d:'2026-03-17',h:8},{d:'2026-03-18',h:8},{d:'2026-03-19',h:8},{d:'2026-03-20',h:8},{d:'2026-03-21',h:8},{d:'2026-03-24',h:8},{d:'2026-03-25',h:8}]},
+  {t:'k',nm:'底漆施工(环氧富锌)',s:'2026-03-22',e:'2026-04-10',st:'running',as:'周喷砂班、钱涂装',logs:[{d:'2026-03-24',h:8},{d:'2026-03-25',h:8},{d:'2026-03-26',h:8},{d:'2026-03-27',h:8},{d:'2026-03-28',h:8},{d:'2026-03-31',h:8},{d:'2026-04-01',h:8},{d:'2026-04-02',h:8},{d:'2026-04-03',h:8},{d:'2026-04-06',h:8},{d:'2026-04-07',h:8},{d:'2026-04-08',h:8},{d:'2026-04-09',h:8},{d:'2026-04-10',h:8},{d:'2026-04-13',h:8}]},
+  {t:'k',nm:'中间漆施工(环氧云铁)',s:'2026-04-08',e:'2026-04-30',st:'pending',as:'钱涂装、张师傅',logs:[]},
+  {t:'k',nm:'面漆施工(聚氨酯)',s:'2026-05-01',e:'2026-05-20',st:'pending',as:'钱涂装、李师傅',logs:[]},
+  {t:'k',nm:'漆膜测厚与验收',s:'2026-05-18',e:'2026-05-28',st:'pending',as:'王检测',logs:[]},
+  {t:'m',nm:'完工',d:null,st:'pending'},{t:'m',nm:'签收',d:null,st:'pending'},{t:'m',nm:'开票',d:null,st:'pending'},{t:'m',nm:'回款',d:null,st:'pending'},{t:'m',nm:'项目完结',d:null,st:'pending'},
+ ]},
+ {id:3,nm:'MW级风力发电机组大修',s:'2026-01-15',e:'2026-05-15',cat:'检维修',mgr:'林工',pct:55,nds:[
+  {t:'m',nm:'立项',d:'2026-01-15',st:'done'},{t:'m',nm:'开工',d:'2026-02-01',st:'done'},
+  {t:'k',nm:'塔筒安全检测',s:'2026-02-01',e:'2026-02-15',st:'done',as:'李检测、张技工',logs:[{d:'2026-02-01',h:8},{d:'2026-02-02',h:8},{d:'2026-02-03',h:8},{d:'2026-02-04',h:8},{d:'2026-02-05',h:8},{d:'2026-02-06',h:8},{d:'2026-02-09',h:8},{d:'2026-02-10',h:8},{d:'2026-02-11',h:8},{d:'2026-02-12',h:8},{d:'2026-02-13',h:8}]},
+  {t:'k',nm:'叶片探伤与修复',s:'2026-02-10',e:'2026-03-15',st:'done',as:'周喷砂班、赵焊工',logs:[{d:'2026-02-10',h:8},{d:'2026-02-11',h:8},{d:'2026-02-12',h:8},{d:'2026-02-13',h:8},{d:'2026-02-16',h:8},{d:'2026-02-17',h:8},{d:'2026-02-18',h:8},{d:'2026-02-19',h:8},{d:'2026-02-20',h:8},{d:'2026-02-23',h:8},{d:'2026-02-24',h:8},{d:'2026-02-25',h:8},{d:'2026-02-26',h:8},{d:'2026-02-27',h:8},{d:'2026-03-02',h:8},{d:'2026-03-03',h:8},{d:'2026-03-04',h:8},{d:'2026-03-05',h:8},{d:'2026-03-06',h:8},{d:'2026-03-09',h:8},{d:'2026-03-10',h:8},{d:'2026-03-11',h:8},{d:'2026-03-12',h:8},{d:'2026-03-13',h:8},{d:'2026-03-16',h:8},{d:'2026-03-17',h:8},{d:'2026-03-18',h:8}]},
+  {t:'k',nm:'齿轮箱拆检与更换',s:'2026-03-10',e:'2026-04-10',st:'running',as:'刘班长、张技工、周师傅',logs:[{d:'2026-03-11',h:8},{d:'2026-03-12',h:8},{d:'2026-03-13',h:8},{d:'2026-03-14',h:8},{d:'2026-03-17',h:8},{d:'2026-03-18',h:8},{d:'2026-03-19',h:8},{d:'2026-03-20',h:8},{d:'2026-03-21',h:8},{d:'2026-03-24',h:8},{d:'2026-03-25',h:8},{d:'2026-03-26',h:8},{d:'2026-03-27',h:8},{d:'2026-03-31',h:8},{d:'2026-04-01',h:8},{d:'2026-04-02',h:8},{d:'2026-04-03',h:8},{d:'2026-04-06',h:8},{d:'2026-04-07',h:8},{d:'2026-04-08',h:8},{d:'2026-04-09',h:8},{d:'2026-04-10',h:8},{d:'2026-04-13',h:8}]},
+  {t:'k',nm:'偏航系统调试',s:'2026-04-05',e:'2026-04-20',st:'running',as:'张技工、李师傅',logs:[{d:'2026-04-07',h:8},{d:'2026-04-08',h:8},{d:'2026-04-09',h:8}]},
+  {t:'k',nm:'并网调试与试运行',s:'2026-04-25',e:'2026-05-10',st:'pending',as:'刘班长、李检测',logs:[]},
+  {t:'m',nm:'完工',d:null,st:'pending'},{t:'m',nm:'签收',d:null,st:'pending'},{t:'m',nm:'开票',d:null,st:'pending'},{t:'m',nm:'回款',d:null,st:'pending'},{t:'m',nm:'项目完结',d:null,st:'pending'},
+ ]},
+ {id:4,nm:'化工厂管道改造工程',s:'2026-03-01',e:'2026-06-30',cat:'安装改造',mgr:'陈工',pct:30,nds:[
+  {t:'m',nm:'立项',d:'2026-03-01',st:'done'},{t:'m',nm:'开工',d:'2026-03-05',st:'done'},
+  {t:'k',nm:'旧管道拆除',s:'2026-03-05',e:'2026-03-20',st:'done',as:'刘班长、赵焊工',logs:[{d:'2026-03-05',h:8},{d:'2026-03-06',h:8},{d:'2026-03-07',h:8},{d:'2026-03-10',h:8},{d:'2026-03-11',h:8},{d:'2026-03-12',h:8},{d:'2026-03-13',h:8},{d:'2026-03-14',h:8},{d:'2026-03-17',h:8},{d:'2026-03-18',h:8},{d:'2026-03-19',h:8},{d:'2026-03-20',h:8}]},
+  {t:'k',nm:'新管道预制',s:'2026-03-15',e:'2026-04-10',st:'running',as:'赵焊工、张师傅',logs:[{d:'2026-03-17',h:8},{d:'2026-03-18',h:8},{d:'2026-03-19',h:8},{d:'2026-03-20',h:8},{d:'2026-03-21',h:8},{d:'2026-03-24',h:8},{d:'2026-03-25',h:8},{d:'2026-03-26',h:8},{d:'2026-03-27',h:8},{d:'2026-03-31',h:8},{d:'2026-04-01',h:8}]},
+  {t:'k',nm:'管道焊接安装',s:'2026-04-05',e:'2026-05-15',st:'pending',as:'赵焊工、周师傅、李师傅',logs:[]},
+  {t:'k',nm:'压力测试与验收',s:'2026-05-10',e:'2026-05-30',st:'pending',as:'刘班长、王检测',logs:[]},
+  {t:'k',nm:'系统联调与交付',s:'2026-05-25',e:'2026-06-20',st:'pending',as:'刘班长、张技工',logs:[]},
+  {t:'m',nm:'完工',d:null,st:'pending'},{t:'m',nm:'签收',d:null,st:'pending'},{t:'m',nm:'开票',d:null,st:'pending'},{t:'m',nm:'回款',d:null,st:'pending'},{t:'m',nm:'项目完结',d:null,st:'pending'},
+ ]},
+ {id:5,nm:'码头钢结构防腐工程',s:'2026-02-10',e:'2026-04-30',cat:'防腐涂装',mgr:'林工',pct:50,nds:[
+  {t:'m',nm:'立项',d:'2026-02-10',st:'done'},{t:'m',nm:'开工',d:'2026-02-15',st:'done'},
+  {t:'k',nm:'钢结构表面清理',s:'2026-02-15',e:'2026-03-05',st:'done',as:'周喷砂班、吴师傅',logs:[{d:'2026-02-16',h:8},{d:'2026-02-17',h:8},{d:'2026-02-18',h:8},{d:'2026-02-19',h:8},{d:'2026-02-20',h:8},{d:'2026-02-23',h:8},{d:'2026-02-24',h:8},{d:'2026-02-25',h:8},{d:'2026-02-26',h:8},{d:'2026-02-27',h:8},{d:'2026-03-02',h:8},{d:'2026-03-03',h:8},{d:'2026-03-04',h:8},{d:'2026-03-05',h:8}]},
+  {t:'k',nm:'底漆涂装',s:'2026-03-01',e:'2026-03-25',st:'done',as:'钱涂装、张师傅',logs:[{d:'2026-03-02',h:8},{d:'2026-03-03',h:8},{d:'2026-03-04',h:8},{d:'2026-03-05',h:8},{d:'2026-03-06',h:8},{d:'2026-03-09',h:8},{d:'2026-03-10',h:8},{d:'2026-03-11',h:8},{d:'2026-03-12',h:8},{d:'2026-03-13',h:8},{d:'2026-03-16',h:8},{d:'2026-03-17',h:8},{d:'2026-03-18',h:8},{d:'2026-03-19',h:8},{d:'2026-03-20',h:8},{d:'2026-03-23',h:8},{d:'2026-03-24',h:8},{d:'2026-03-25',h:8}]},
+  {t:'k',nm:'中间漆涂装',s:'2026-03-20',e:'2026-04-15',st:'running',as:'钱涂装、李师傅',logs:[{d:'2026-03-24',h:8},{d:'2026-03-25',h:8},{d:'2026-03-26',h:8},{d:'2026-03-27',h:8},{d:'2026-03-31',h:8},{d:'2026-04-01',h:8},{d:'2026-04-02',h:8},{d:'2026-04-03',h:8},{d:'2026-04-06',h:8},{d:'2026-04-07',h:8},{d:'2026-04-08',h:8},{d:'2026-04-09',h:8},{d:'2026-04-10',h:8},{d:'2026-04-13',h:8}]},
+  {t:'k',nm:'面漆涂装',s:'2026-04-10',e:'2026-05-10',st:'running',as:'钱涂装、周师傅',logs:[{d:'2026-04-10',h:8},{d:'2026-04-11',h:8}]},
+  {t:'k',nm:'涂层检测与验收',s:'2026-05-05',e:'2026-05-25',st:'pending',as:'王检测',logs:[]},
+  {t:'m',nm:'完工',d:null,st:'pending'},{t:'m',nm:'签收',d:null,st:'pending'},{t:'m',nm:'开票',d:null,st:'pending'},{t:'m',nm:'回款',d:null,st:'pending'},{t:'m',nm:'项目完结',d:null,st:'pending'},
+ ]},
+ {id:6,nm:'港口起重机年度维保',s:'2025-11-01',e:'2026-02-28',cat:'维保',mgr:'孙工',pct:100,nds:[
+  {t:'m',nm:'立项',d:'2025-11-01',st:'done'},{t:'m',nm:'开工',d:'2025-11-10',st:'done'},
+  {t:'k',nm:'钢丝绳检查与更换',s:'2025-11-10',e:'2025-12-05',st:'done',as:'刘班长、张技工',logs:[{d:'2025-11-10',h:8},{d:'2025-11-11',h:8},{d:'2025-11-12',h:8},{d:'2025-11-13',h:8},{d:'2025-11-14',h:8},{d:'2025-11-17',h:8},{d:'2025-11-18',h:8},{d:'2025-11-19',h:8},{d:'2025-11-20',h:8},{d:'2025-11-21',h:8},{d:'2025-11-24',h:8},{d:'2025-11-25',h:8},{d:'2025-11-26',h:8},{d:'2025-11-27',h:8},{d:'2025-11-28',h:8},{d:'2025-12-01',h:8},{d:'2025-12-02',h:8},{d:'2025-12-03',h:8},{d:'2025-12-04',h:8},{d:'2025-12-05',h:8}]},
+  {t:'k',nm:'电气系统检修',s:'2025-11-20',e:'2025-12-20',st:'done',as:'李检测、李师傅',logs:[{d:'2025-11-20',h:8},{d:'2025-11-21',h:8},{d:'2025-11-24',h:8},{d:'2025-11-25',h:8},{d:'2025-11-26',h:8},{d:'2025-11-27',h:8},{d:'2025-11-28',h:8},{d:'2025-12-01',h:8},{d:'2025-12-02',h:8},{d:'2025-12-03',h:8},{d:'2025-12-04',h:8},{d:'2025-12-05',h:8},{d:'2025-12-08',h:8},{d:'2025-12-09',h:8},{d:'2025-12-10',h:8},{d:'2025-12-11',h:8},{d:'2025-12-12',h:8},{d:'2025-12-15',h:8},{d:'2025-12-16',h:8},{d:'2025-12-17',h:8},{d:'2025-12-18',h:8},{d:'2025-12-19',h:8}]},
+  {t:'k',nm:'液压系统维护',s:'2025-12-10',e:'2026-01-10',st:'done',as:'赵焊工、周师傅',logs:[{d:'2025-12-10',h:8},{d:'2025-12-11',h:8},{d:'2025-12-12',h:8},{d:'2025-12-15',h:8},{d:'2025-12-16',h:8},{d:'2025-12-17',h:8},{d:'2025-12-18',h:8},{d:'2025-12-19',h:8},{d:'2025-12-22',h:8},{d:'2025-12-23',h:8},{d:'2025-12-24',h:8},{d:'2025-12-25',h:8},{d:'2025-12-26',h:8},{d:'2025-12-29',h:8},{d:'2025-12-30',h:8},{d:'2026-01-02',h:8},{d:'2026-01-05',h:8},{d:'2026-01-06',h:8},{d:'2026-01-07',h:8},{d:'2026-01-08',h:8},{d:'2026-01-09',h:8}]},
+  {t:'k',nm:'安全装置校验',s:'2026-01-05',e:'2026-01-20',st:'done',as:'王检测',logs:[{d:'2026-01-05',h:8},{d:'2026-01-06',h:8},{d:'2026-01-07',h:8},{d:'2026-01-08',h:8},{d:'2026-01-09',h:8},{d:'2026-01-12',h:8},{d:'2026-01-13',h:8},{d:'2026-01-14',h:8},{d:'2026-01-15',h:8},{d:'2026-01-16',h:8}]},
+  {t:'k',nm:'试运行与验收',s:'2026-01-15',e:'2026-02-10',st:'done',as:'刘班长、张技工、周师傅',logs:[{d:'2026-01-15',h:8},{d:'2026-01-16',h:8},{d:'2026-01-19',h:8},{d:'2026-01-20',h:8},{d:'2026-01-21',h:8},{d:'2026-01-22',h:8},{d:'2026-01-23',h:8},{d:'2026-02-02',h:8},{d:'2026-02-03',h:8},{d:'2026-02-04',h:8},{d:'2026-02-05',h:8},{d:'2026-02-06',h:8},{d:'2026-02-09',h:8},{d:'2026-02-10',h:8}]},
+  {t:'m',nm:'完工',d:'2026-02-10',st:'done'},{t:'m',nm:'签收',d:'2026-02-20',st:'done'},{t:'m',nm:'开票',d:'2026-02-25',st:'done'},{t:'m',nm:'回款',d:'2026-03-05',st:'done'},{t:'m',nm:'项目完结',d:'2026-03-05',st:'done'},
+ ]},
+ {id:7,nm:'厂区消防系统改造',s:'2026-01-05',e:'2026-03-15',cat:'安装改造',mgr:'陈工',pct:100,nds:[
+  {t:'m',nm:'立项',d:'2026-01-05',st:'done'},{t:'m',nm:'开工',d:'2026-01-10',st:'done'},
+  {t:'k',nm:'旧系统拆除',s:'2026-01-10',e:'2026-01-25',st:'done',as:'刘班长、赵焊工',logs:[{d:'2026-01-10',h:8},{d:'2026-01-12',h:8},{d:'2026-01-13',h:8},{d:'2026-01-14',h:8},{d:'2026-01-15',h:8},{d:'2026-01-16',h:8},{d:'2026-01-19',h:8},{d:'2026-01-20',h:8},{d:'2026-01-21',h:8},{d:'2026-01-22',h:8},{d:'2026-01-23',h:8}]},
+  {t:'k',nm:'管道敷设',s:'2026-01-20',e:'2026-02-10',st:'done',as:'赵焊工、张师傅、吴师傅',logs:[{d:'2026-01-20',h:8},{d:'2026-01-21',h:8},{d:'2026-01-22',h:8},{d:'2026-01-23',h:8},{d:'2026-01-26',h:8},{d:'2026-01-27',h:8},{d:'2026-01-28',h:8},{d:'2026-01-29',h:8},{d:'2026-01-30',h:8},{d:'2026-02-02',h:8},{d:'2026-02-03',h:8},{d:'2026-02-04',h:8},{d:'2026-02-05',h:8},{d:'2026-02-06',h:8},{d:'2026-02-09',h:8},{d:'2026-02-10',h:8}]},
+  {t:'k',nm:'设备安装',s:'2026-02-05',e:'2026-02-25',st:'done',as:'刘班长、张技工',logs:[{d:'2026-02-05',h:8},{d:'2026-02-06',h:8},{d:'2026-02-09',h:8},{d:'2026-02-10',h:8},{d:'2026-02-11',h:8},{d:'2026-02-12',h:8},{d:'2026-02-13',h:8},{d:'2026-02-16',h:8},{d:'2026-02-17',h:8},{d:'2026-02-18',h:8},{d:'2026-02-19',h:8},{d:'2026-02-20',h:8},{d:'2026-02-23',h:8},{d:'2026-02-24',h:8},{d:'2026-02-25',h:8}]},
+  {t:'k',nm:'系统调试',s:'2026-02-20',e:'2026-03-05',st:'done',as:'李检测、张技工',logs:[{d:'2026-02-20',h:8},{d:'2026-02-23',h:8},{d:'2026-02-24',h:8},{d:'2026-02-25',h:8},{d:'2026-02-26',h:8},{d:'2026-02-27',h:8},{d:'2026-03-02',h:8},{d:'2026-03-03',h:8},{d:'2026-03-04',h:8},{d:'2026-03-05',h:8}]},
+  {t:'k',nm:'验收与交付',s:'2026-03-01',e:'2026-03-10',st:'done',as:'王检测、刘班长',logs:[{d:'2026-03-02',h:8},{d:'2026-03-03',h:8},{d:'2026-03-04',h:8},{d:'2026-03-05',h:8},{d:'2026-03-06',h:8},{d:'2026-03-09',h:8},{d:'2026-03-10',h:8}]},
+  {t:'m',nm:'完工',d:'2026-03-10',st:'done'},{t:'m',nm:'签收',d:'2026-03-12',st:'done'},{t:'m',nm:'开票',d:'2026-03-13',st:'done'},{t:'m',nm:'回款',d:'2026-03-15',st:'done'},{t:'m',nm:'项目完结',d:'2026-03-15',st:'done'},
+ ]}
+];
+
+// ========== 工具函数 ==========
+var STMAP = {done:{t:'已完成',c:'#00B42A'},running:{t:'执行中',c:'#1B6BFF'},pending:{t:'未执行',c:'#D0D3D8'}};
+var CATCLS = {'检维修':'#1B6BFF','环氧涂装':'#722ED1','安装改造':'#0FC6C2','防腐涂装':'#F77234','维保':'#3491FA'};
+function esc(s){return s?s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'):'';}
+function fmtS(d){if(!d)return '—';var dt=new Date(d);var ms=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return ms[dt.getMonth()]+' '+dt.getDate();}
+function daysB(s,e){return Math.round((new Date(e)-new Date(s))/864e5)+1;}
+function pDate(d){return typeof d==='string'?new Date(d):d;}
+function logDates(logs){return logs?logs.map(function(l){return typeof l==='string'?l:l.d;}):[];}
+function logHas(logs,ds){return logDates(logs).indexOf(ds)>=0;}
+function logHoursOn(logs,ds){var r=0;if(!logs)return 0;logs.forEach(function(l){if((typeof l==='string'?l:l.d)===ds)r+=(typeof l==='string'?8:l.h);});return r;}
+
+
+// ========== 状态 ==========
+var scale = 'month';
+var timeVal = '3';
+var openMap = {};
+
+// ========== Tab 切换 ==========
+var tabs = document.querySelectorAll('.tab');
+var ganttView = document.getElementById('ganttView');
+var resourceView = document.getElementById('resourceView');
+var statusGroup = document.getElementById('statusGroup');
+var statusSep = document.getElementById('statusSep');
+
+tabs.forEach(function(tab){
+ tab.addEventListener('click', function(){
+  tabs.forEach(function(t){ t.classList.remove('active'); });
+  tab.classList.add('active');
+  var target = tab.getAttribute('data-tab');
+  if(target === 'gantt'){
+   ganttView.classList.remove('hidden');
+   resourceView.classList.add('hidden');
+   statusGroup.style.display = '';
+   statusSep.style.display = '';
+   document.getElementById('scaleGroup').style.display = '';
+   document.getElementById('resViewGroup').style.display = 'none';
+   document.getElementById('ganttLegend').style.display='';
+   document.getElementById('resLegend').style.display='none';
+  } else {
+   ganttView.classList.add('hidden');
+   resourceView.classList.remove('hidden');
+   statusGroup.style.display = 'none';
+   statusSep.style.display = 'none';
+   document.getElementById('scaleGroup').style.display = 'none';
+   document.getElementById('resViewGroup').style.display = '';
+   document.getElementById('ganttLegend').style.display='none';
+   document.getElementById('resLegend').style.display='';
+   renderResourceView();
+  }
+ });
+});
+
+// ========== Button Group ==========
+function jumpToResView(personName, event){
+  if(event)event.stopPropagation();
+  // switch to resource view
+  tabs.forEach(function(t){ t.classList.remove('active'); });
+  document.querySelector('[data-tab="res"]').classList.add('active');
+  ganttView.classList.add('hidden');
+  resourceView.classList.remove('hidden');
+  statusGroup.style.display='none';statusSep.style.display='none';
+  document.getElementById('scaleGroup').style.display='none';
+  document.getElementById('resViewGroup').style.display='';
+  document.getElementById('ganttLegend').style.display='none';
+  document.getElementById('resLegend').style.display='';
+ renderResourceView();
+ // expand and scroll to person after render
+ setTimeout(function(){
+  var rows=document.querySelectorAll('#listBody2 [data-staff-role="person"]');
+  for(var i=0;i<rows.length;i++){
+   var nm=rows[i].getAttribute('data-staff')||'';
+   if(nm===personName){
+    // ensure parent expanded
+    if(!rows[i].closest('.project-row')||!rows[i].closest('.project-row').classList.contains('expanded')){}
+    rows[i].scrollIntoView({behavior:'smooth',block:'center'});
+    rows[i].style.background='rgba(27,107,255,.08)';
+    setTimeout(function(){rows[i].style.background='';},2000);
+    break;
+   }
+  }
+ },300);
+}
+
+function initBtnGroup(id, onChange){
+ var g = document.getElementById(id);
+ if(!g) return;
+ var btns = g.querySelectorAll('.btn-group__btn');
+ btns.forEach(function(btn){
+  btn.onclick = function(){
+   btns.forEach(function(b){b.classList.remove('active');});
+   btn.classList.add('active');
+   if(onChange) onChange(btn.getAttribute('data-v'));
+  };
+ });
+}
+
+// ========== 时间范围 ==========
+var calStart = null;
+var calEnd = null;
+var calBaseMonth = new Date();
+var _calOutsideHandler = null;
+
+function setTime(v){
+ if(v === 'custom'){
+  calOpen();
+  return;
+ }
+ timeVal = v;
+ calStart = calEnd = null;
+ document.getElementById('dateRange').style.display = 'none';
+ calClose();
+ render();
+}
+function getTimeWindow(){
+ var now = new Date();
+ if(timeVal === null){
+  if(calStart && calEnd) return {s:calStart, e:calEnd};
+  return null;
+ }
+ if(timeVal === '0') return null;
+ var d = parseInt(timeVal) * 30;
+ return {s:new Date(now.getTime()-d*864e5), e:now};
+}
+
+// ========== 日历面板 ==========
+function calOpen(){
+ calBaseMonth = new Date();
+ calStart = calEnd = null;
+ calRender();
+ var panel = document.getElementById('calPanel');
+ var btn = document.querySelector('[data-v="custom"]');
+ var rect = btn.getBoundingClientRect();
+ panel.style.top = (rect.bottom + 4) + 'px';
+ panel.style.left = rect.left + 'px';
+ panel.classList.add('open');
+}
+function calClose(){
+ document.getElementById('calPanel').classList.remove('open');
+}
+function calRender(){
+ var y = calBaseMonth.getFullYear(), m = calBaseMonth.getMonth();
+ calRenderMonth('calLeft', y, m);
+ var nm = m === 11 ? 0 : m + 1, ny = m === 11 ? y + 1 : y;
+ calRenderMonth('calRight', ny, nm);
+}
+function calRenderMonth(id, year, month){
+ var container = document.getElementById(id);
+ var first = new Date(year, month, 1).getDay();
+ var days = new Date(year, month + 1, 0).getDate();
+ var prevDays = new Date(year, month, 0).getDate();
+ var today = new Date(); today.setHours(0,0,0,0);
+ var pm = month === 0 ? 11 : month - 1, py = month === 0 ? year - 1 : year;
+ var nm = month === 11 ? 0 : month + 1, ny = month === 11 ? year + 1 : year;
+ var monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+ var weekdays = ['日','一','二','三','四','五','六'];
+ var html = '<div class="cal-head"><button class="cal-head__nav" onclick="calNav(-1,'+id+')">‹</button><span class="cal-head__title">'+year+'年'+monthNames[month]+'</span><button class="cal-head__nav" onclick="calNav(1,'+id+')">›</button></div>';
+ html += '<div class="cal-weekdays">';
+ weekdays.forEach(function(w){ html += '<span>'+w+'</span>'; });
+ html += '</div><div class="cal-days">';
+ for(var i = 0; i < first; i++){
+  var d = prevDays - first + 1 + i;
+  html += '<div class="cal-day other">'+d+'</div>';
+ }
+ for(var d = 1; d <= days; d++){
+  var dt = new Date(year, month, d);
+  var ds = year+'-'+(month<9?'0':'')+(month+1)+'-'+(d<10?'0':'')+d;
+  var cls = 'cal-day';
+  if(dt.getTime()===today.getTime()) cls += ' today';
+  if(calStart && dt.getTime()===calStart.getTime()) cls += ' start';
+  if(calEnd && dt.getTime()===calEnd.getTime()) cls += ' end';
+  if(calStart && calEnd && dt.getTime()>calStart.getTime() && dt.getTime()<calEnd.getTime()) cls += ' in-range';
+  if(cls.indexOf('start')>=0 && cls.indexOf('in-range')>=0) cls += ' in-range';
+  html += '<div class="'+cls+'" onclick="calPickDate(\''+ds+'\')">'+d+'</div>';
+ }
+ var totalCells = first + days;
+ var remaining = totalCells % 7 === 0 ? 0 : 7 - (totalCells % 7);
+ for(var i = 1; i <= remaining; i++){
+  html += '<div class="cal-day other">'+i+'</div>';
+ }
+ html += '</div>';
+ container.innerHTML = html;
+}
+function calNav(dir, id){
+ if(id === 'calLeft') calBaseMonth.setMonth(calBaseMonth.getMonth() + dir);
+ calRender();
+}
+function calPickDate(ds){
+ var parts = ds.split('-');
+ var d = new Date(parseInt(parts[0]), parseInt(parts[1])-1, parseInt(parts[2]));
+ if(!calStart){
+  calStart = d;
+ } else if(!calEnd){
+  calEnd = d;
+  if(calEnd < calStart){ var t = calStart; calStart = calEnd; calEnd = t; }
+ } else {
+  calStart = d;
+  calEnd = null;
+ }
+ calRender();
+}
+function calConfirm(){
+ if(!calStart || !calEnd){ return; }
+ timeVal = null;
+ var fmt = function(d){ return (d.getMonth()+1<10?'0':'')+(d.getMonth()+1)+'-'+(d.getDate()<10?'0':'')+d.getDate(); };
+ var range = document.getElementById('dateRange');
+ range.innerHTML = fmt(calStart)+' ~ '+fmt(calEnd)+' <span onclick="calClear(event)" style="margin-left:4px;color:var(--text-3);cursor:pointer">✕</span>';
+ range.style.display = '';
+ calClose();
+ render();
+}
+function calClear(e){
+ if(e) e.stopPropagation();
+ calStart = calEnd = null;
+ timeVal = '3';
+ document.getElementById('dateRange').style.display = 'none';
+ // reset active button to 近3月
+ (function(){
+  var btns = document.querySelectorAll('#timeGroup .btn-group__btn');
+  btns.forEach(function(b){ b.classList.remove('active'); });
+  var target = document.querySelector('#timeGroup .btn-group__btn[data-v="3"]');
+  if(target) target.classList.add('active');
+ })();
+ render();
+}
+function calShortcut(type){
+ var now = new Date(); now.setHours(0,0,0,0);
+ if(type === 'month'){
+  calStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  calEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+ } else if(type === 'quarter'){
+  calStart = new Date(now.getFullYear(), now.getMonth()-2, 1);
+  calEnd = new Date(now);
+ } else if(type === 'half'){
+  calStart = new Date(now.getFullYear(), now.getMonth()-5, 1);
+  calEnd = new Date(now);
+ }
+ calBaseMonth = new Date(calStart);
+ calRender();
+ calConfirm();
+}
+
+// ========== 筛选 ==========
+var legendCollapsed=false;
+function toggleLegend(){
+ legendCollapsed=!legendCollapsed;
+ var body=document.getElementById('legendBody');
+ var arrow=document.getElementById('legendArrow');
+ if(legendCollapsed){body.classList.add('collapsed');arrow.classList.add('collapsed');}
+ else{body.classList.remove('collapsed');arrow.classList.remove('collapsed');}
+}
+function toggleAll(){
+ var list=filtered();
+ var allOpen=list.every(function(p){return !!openMap[p.id];});
+ var btn=document.getElementById('toggleAllBtn');
+ list.forEach(function(p){openMap[p.id]=!allOpen;});
+ btn.textContent=allOpen?'全部展开':'全部折叠';
+ render();
+}
+function initFilters(){
+ var cats=[],mgrs=[];
+ P.forEach(function(p){if(cats.indexOf(p.cat)<0)cats.push(p.cat);if(mgrs.indexOf(p.mgr)<0)mgrs.push(p.mgr);});
+ var fc=document.getElementById('fCat'),fm=document.getElementById('fMgr');
+ cats.forEach(function(c){var o=document.createElement('option');o.value=c;o.textContent=c;fc.appendChild(o);});
+ mgrs.forEach(function(m){var o=document.createElement('option');o.value=m;o.textContent=m;fm.appendChild(o);});
+}
+function filtered(){
+ var c = document.getElementById('fCat').value;
+ var m = document.getElementById('fMgr').value;
+ var st = document.getElementById('fSt').value;
+ var tw = getTimeWindow();
+ var sn = (document.getElementById('searchName').value||'').trim().toLowerCase();
+ var sm = (document.getElementById('searchMember').value||'').trim().toLowerCase();
+ return P.filter(function(p){
+  if(c && p.cat !== c) return false;
+  if(m && p.mgr !== m) return false;
+  if(st==='done' && p.pct<100) return false;
+  if(st==='running' && p.pct>=100) return false;
+  if(tw){var ps=new Date(p.s);if(ps<tw.s||ps>tw.e)return false;}
+  if(sn && p.nm.toLowerCase().indexOf(sn)<0) return false;
+  if(sm){
+   var found=false;
+   if(p.mgr.toLowerCase().indexOf(sm)>=0) found=true;
+   if(!found){p.nds.forEach(function(nd){if(nd.as&&nd.as.toLowerCase().indexOf(sm)>=0)found=true;});}
+   if(!found) return false;
+  }
+  return true;
+ });
+}
+
+// ========== 缩放 ==========
+function setScale(v){
+ scale = v;
+ render();
+ document.getElementById('listBody').scrollTop=0;
+ document.getElementById('panelRight').scrollTop=0;
+ document.getElementById('panelRight').scrollLeft=0;
+}
+
+// ========== 弹窗 ==========
+function openModal(title, rows){
+ document.getElementById('modalTitle').textContent = title;
+ var html = '';
+ rows.forEach(function(r){
+  html += '<div class="modal__row"><span class="modal__label">'+r.label+'</span><span class="modal__value">'+r.value+'</span></div>';
+ });
+ document.getElementById('modalBody').innerHTML = html;
+ document.getElementById('modalMask').classList.add('open');
+}
+function openStaffModal(nm){
+  var staffData=buildStaffData();var person=null;
+  for(var i=0;i<staffData.length;i++){if(staffData[i].nm===nm){person=staffData[i];break;}}
+  if(!person){return;}
+  var totalDays=0,totalH=0,overtimeDays=0;
+  var allDates=Object.keys(person.dailyData).sort();
+  allDates.forEach(function(ds){var dd=person.dailyData[ds];totalDays++;totalH+=dd.totalH;if(dd.totalH>8)overtimeDays++;});
+  var avgH=totalDays>0?Math.round(totalH/totalDays):0;
+  var h='<div style="font-size:14px;font-weight:500;margin-bottom:12px">'+esc(nm)+' 的资源详情</div>';
+  h+='<div style="display:flex;gap:16px;margin-bottom:14px;padding:10px 14px;background:var(--bg);border-radius:8px">';
+  h+='<div style="text-align:center;flex:1"><div style="font-size:20px;font-weight:600;color:var(--primary)">'+totalDays+'</div><div style="font-size:11px;color:var(--text-3);margin-top:2px">打卡天数</div></div>';
+  h+='<div style="text-align:center;flex:1"><div style="font-size:20px;font-weight:600;color:var(--primary)">'+Math.round(totalH)+'</div><div style="font-size:11px;color:var(--text-3);margin-top:2px">总工时(h)</div></div>';
+  h+='<div style="text-align:center;flex:1"><div style="font-size:20px;font-weight:600;color:var(--primary)">'+avgH+'</div><div style="font-size:11px;color:var(--text-3);margin-top:2px">日均(h)</div></div>';
+  h+='<div style="text-align:center;flex:1"><div style="font-size:20px;font-weight:600;color:'+(overtimeDays>0?'var(--orange)':'var(--green)')+'">'+overtimeDays+'</div><div style="font-size:11px;color:var(--text-3);margin-top:2px">超负荷天</div></div>';
+  h+='</div>';
+  if(person.tasks&&person.tasks.length>0){
+    var projMap={};
+    person.tasks.forEach(function(tk){if(!projMap[tk.proj])projMap[tk.proj]=[];projMap[tk.proj].push(tk);});
+    Object.keys(projMap).forEach(function(proj){
+      h+='<div style="font-size:12px;font-weight:500;color:var(--text-2);margin:10px 0 6px;padding-left:2px;border-left:3px solid var(--primary)">'+esc(proj)+'</div>';
+      projMap[proj].forEach(function(tk){
+        var stLabel=tk.st==='done'?'已完成':tk.st==='running'?'进行中':'待开工';
+        var stColor=tk.st==='done'?'var(--green)':tk.st==='running'?'var(--primary)':'var(--text-3)';
+        var tkDays=tk.logs?logDates(tk.logs).length:0;
+        var tkH=0;if(tk.logs)tk.logs.forEach(function(l){tkH+=(typeof l==='string'?8:(l.h||0));});
+        var planStr=tk.s&&tk.e?tk.s+' ~ '+tk.e:'-';
+        h+='<div class="modal__row">';
+        h+='<div><div style="font-size:12px;color:var(--text-1)" title="'+esc(tk.proj)+' · '+esc(tk.nm)+'">'+esc(tk.nm)+'</div><div style="font-size:11px;color:var(--text-3);margin-top:2px">'+planStr+'</div></div>';
+        h+='<div style="text-align:right;flex-shrink:0;margin-left:12px"><span style="display:inline-block;padding:1px 6px;border-radius:3px;font-size:10px;color:'+stColor+';background:'+stColor+'15;border:1px solid '+stColor+'30">'+stLabel+'</span><div style="font-size:11px;color:var(--text-3);margin-top:3px">'+tkDays+'天 · '+Math.round(tkH)+'h</div></div>';
+        h+='</div>';
+      });
+    });
+  }
+  if(overtimeDays>0){
+    h+='<div style="margin-top:12px;padding:8px 12px;background:rgba(255,125,0,.08);border-radius:6px;font-size:12px;color:var(--orange)">⚠ 超负荷日期：';
+    var otDates=[];allDates.forEach(function(ds){if(person.dailyData[ds].totalH>8)otDates.push(ds+'('+Math.round(person.dailyData[ds].totalH)+'h)');});
+    h+=otDates.join('、');
+    h+='</div>';
+  }
+  document.getElementById('modalTitle').textContent=nm+' · 资源详情';
+  document.getElementById('modalBody').innerHTML=h;
+  document.getElementById('modalMask').classList.add('open');
+}
+function openResTaskModal(proj,nm){
+  for(var i=0;i<P.length;i++){
+    for(var j=0;j<P[i].nds.length;j++){
+      var nd=P[i].nds[j];
+      if(nd.t==='k'&&P[i].nm===proj&&nd.nm===nm){
+        openTaskModal(P[i].id,j);return;
+      }
+    }
+  }
+}
+function closeModal(){
+ document.getElementById('modalMask').classList.remove('open');
+}
+
+// ========== 可拖拽分割条 ==========
+function initResizer(resizerId, leftId, storageKey){
+ var resizer = document.getElementById(resizerId);
+ var leftPanel = document.getElementById(leftId);
+ if(!resizer || !leftPanel) return;
+
+ var defaultW = 520;
+ var saved = localStorage.getItem(storageKey);
+ var startW = saved ? parseInt(saved,10) : defaultW;
+ leftPanel.style.width = startW + 'px';
+
+ var startX, startW;
+
+ function onDown(e){
+  e.preventDefault();
+  startX = e.clientX || (e.touches && e.touches[0].clientX);
+  startW = leftPanel.offsetWidth;
+  resizer.classList.add('dragging');
+  document.body.style.userSelect = 'none';
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onUp);
+  document.addEventListener('touchmove', onMove, {passive:false});
+  document.addEventListener('touchend', onUp);
+ }
+
+ function onMove(e){
+  e.preventDefault();
+  var cx = e.clientX || (e.touches && e.touches[0].clientX);
+  var diff = cx - startX;
+  var newW = Math.min(800, Math.max(300, startW + diff));
+  leftPanel.style.width = newW + 'px';
+ }
+
+ function onUp(){
+  resizer.classList.remove('dragging');
+  document.body.style.userSelect = '';
+  localStorage.setItem(storageKey, leftPanel.offsetWidth);
+  document.removeEventListener('mousemove', onMove);
+  document.removeEventListener('mouseup', onUp);
+  document.removeEventListener('touchmove', onMove);
+  document.removeEventListener('touchend', onUp);
+ }
+
+ resizer.addEventListener('mousedown', onDown);
+ resizer.addEventListener('touchstart', onDown, {passive:false});
+}
+
+// ========== 滚动同步 ==========
+function syncScroll(leftBodyId, rightPanelId){
+ var lb = document.getElementById(leftBodyId);
+ var rp = document.getElementById(rightPanelId);
+ if(!lb || !rp) return;
+ lb.onscroll = function(){rp.scrollTop = lb.scrollTop;};
+ rp.onscroll = function(){lb.scrollTop = rp.scrollTop;};
+}
+
+// ========== 时间轴 ==========
+function getTimeRange(){
+ var now=new Date(),y=now.getFullYear(),m=now.getMonth();
+ var tw=getTimeWindow();
+ if(tw){return{start:new Date(tw.s),end:new Date(tw.e)};}
+ // default: ±3 months from today
+ var start=new Date(y,m-6,1),end=new Date(y,m+7,0);
+ if(timeVal&&timeVal!=='custom'&&timeVal!=='0'){
+  var d=parseInt(timeVal)*30;
+  start=new Date(now.getTime()-d*864e5);
+  start=new Date(start.getFullYear(),start.getMonth(),1);
+  end=new Date(y,m+d/30+1,0);
+ }
+ return{start:start,end:end};
+}
+
+function renderTimeline(containerId){
+ var container=document.getElementById(containerId);
+ if(!container) return;
+ var range=getTimeRange();
+ var start=range.start,end=range.end;
+ var today=new Date();today.setHours(0,0,0,0);
+ var totalMs=end.getTime()-start.getTime()+1;
+ var containerW=container.parentElement.offsetWidth||800;
+
+ var cols=[],yearGroups=[],currentYear=-1,currentGroup=null;
+
+ if(scale==='month'){
+  var d=new Date(start.getFullYear(),start.getMonth(),1);
+  while(d<=end){
+   var yy=d.getFullYear(),mm=d.getMonth();
+   cols.push({label:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mm],w:1,start:new Date(d),end:new Date(yy,mm+1,0),type:'month'});
+   if(yy!==currentYear){currentYear=yy;currentGroup={label:yy+'年',colStart:cols.length-1};yearGroups.push(currentGroup);}
+   d=new Date(yy,mm+1,1);
+  }
+ } else if(scale==='day'){
+  var d=new Date(start);d.setHours(0,0,0,0);
+  while(d<=end){
+   var yy=d.getFullYear(),mm=d.getMonth(),dd=d.getDate();
+   var key=yy+'-'+mm;
+   if(!currentGroup||currentGroup.label!==['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mm]){currentGroup={label:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mm],colStart:cols.length};yearGroups.push(currentGroup);}
+   cols.push({label:dd+'',w:1,start:new Date(d),end:new Date(d),type:'day'});
+   d=new Date(d.getTime()+864e5);
+  }
+  // build year groups
+  currentYear=-1;var monthGroups=yearGroups;yearGroups=[];currentGroup=null;
+  for(var i=0;i<cols.length;i++){
+   var yy=cols[i].start.getFullYear();
+   if(yy!==currentYear){currentYear=yy;currentGroup={label:yy+'年',colStart:i};yearGroups.push(currentGroup);}
+  }
+ } else { // month
+  var d=new Date(start.getFullYear(),start.getMonth(),1);d.setHours(0,0,0,0);
+  while(d<=end){
+   var yy=d.getFullYear(),mm=d.getMonth();
+   if(!currentGroup||currentGroup.label!==['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mm]){currentGroup={label:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mm],colStart:cols.length};yearGroups.push(currentGroup);}
+   cols.push({label:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mm],w:1,start:new Date(d),end:new Date(yy,mm+1,0),type:'month'});
+   d=new Date(yy,mm+1,1);
+  }
+ }
+
+ var n=cols.length;if(n===0) return;
+ var colW=Math.max(80,containerW/n);
+
+ // close year groups
+ yearGroups.forEach(function(g){g.colEnd=cols.length;});
+
+ // build HTML
+ var html='<div class="gantt-timeline">';
+ // head
+ html+='<div class="gantt-timeline__head" style="width:'+n*colW+'px">';
+ // year row
+ html+='<div class="gantt-timeline__row gantt-timeline__row--year">';
+ yearGroups.forEach(function(g){
+  html+='<div class="gantt-timeline__cell" style="width:'+(g.colEnd-g.colStart)*colW+'px">'+esc(g.label)+'</div>';
+ });
+ html+='</div>';
+ // month/unit row
+ html+='<div class="gantt-timeline__row">';
+ cols.forEach(function(c){
+  html+='<div class="gantt-timeline__cell" style="width:'+colW+'px">'+esc(c.label)+'</div>';
+ });
+ html+='</div></div>';
+
+ // grid
+ html+='<div class="gantt-timeline__grid" style="width:'+n*colW+'px">';
+ cols.forEach(function(c,i){
+  html+='<div style="left:'+i*colW+'px"></div>';
+ });
+ // today line
+ if(today>=start&&today<=end){
+  var dayOffset=(today.getTime()-start.getTime())/totalMs;
+  var todayX=dayOffset*n*colW;
+  html+='<div class="gantt-today-line" style="left:'+todayX+'px"></div>';
+  html+='<div class="gantt-today-label" style="left:'+todayX+'px">今日</div>';
+ }
+ html+='</div></div>';
+ container.innerHTML=html;
+}
+
+// ========== 可见范围计算 ==========
+function visRange(list){
+ if(!list.length) return getTimeRange();
+ var mn=list[0].s,mx=list[0].e;
+ list.forEach(function(p){
+  if(p.s<mn)mn=p.s;
+  if(p.e>mx)mx=p.e;
+  p.nds.forEach(function(nd){
+   if(nd.t==='k'&&nd.e&&nd.e>mx)mx=nd.e;
+   if(nd.t==='k'&&nd.s&&nd.s<mn)mn=nd.s;
+   var lastLog=null;
+   if(nd.logs&&logDates(nd.logs).length>0){logDates(nd.logs).forEach(function(l){if(!lastLog||l>lastLog)lastLog=l;});}
+   if(lastLog&&lastLog>mx)mx=lastLog;
+  });
+ });
+ var rs=new Date(mn),re=new Date(mx);
+ var today=new Date();today.setHours(0,0,0,0);
+ if(today<rs) rs=new Date(today);
+ if(today>re) re=new Date(today);
+ var pad=(re.getTime()-rs.getTime())*0.15;
+ rs=new Date(rs.getTime()-pad);re=new Date(re.getTime()+pad);
+ return {s:rs,e:re};
+}
+
+// ========== 甘特图时间轴列数据 ==========
+var _ganttCols=[];var _ganttColW=80;var _ganttTotalW=0;var _ganttRange={s:0,e:0};
+
+function buildGanttCols(){
+ var range=visRange(filtered());
+ _ganttRange={s:range.s.getTime(),e:range.e.getTime()+1};
+ var start=range.s,end=range.e;
+ _ganttCols=[];var currentMonthGroup=null;var monthGroups=[];var currentYearGroup=null;var yearGroups=[];
+
+ if(scale==='month'){
+  var d=new Date(start.getFullYear(),start.getMonth(),1);
+  while(d<=end){
+   var yy=d.getFullYear(),mm=d.getMonth();
+   if(!currentMonthGroup||currentMonthGroup.y!==yy){currentMonthGroup={label:yy+'年',y:yy,start:_ganttCols.length};yearGroups.push(currentMonthGroup);}
+   _ganttCols.push({label:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mm],start:new Date(yy,mm,1),end:new Date(yy,mm+1,0)});
+   d=new Date(yy,mm+1,1);
+  }
+ } else if(scale==='day'){
+  var d=new Date(start);d.setHours(0,0,0,0);
+  while(d<=end){
+   var yy=d.getFullYear(),mm=d.getMonth();
+   if(!currentMonthGroup||currentMonthGroup.label!==['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mm]){currentMonthGroup={label:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mm],start:_ganttCols.length};monthGroups.push(currentMonthGroup);}
+   if(!currentYearGroup||currentYearGroup.y!==yy){currentYearGroup={label:yy+'年',y:yy,start:_ganttCols.length};yearGroups.push(currentYearGroup);}
+   _ganttCols.push({label:d.getDate()+'',start:new Date(d),end:new Date(d)});
+   d=new Date(d.getTime()+864e5);
+  }
+ } else { // month
+  var d=new Date(start.getFullYear(),start.getMonth(),1);d.setHours(0,0,0,0);
+  while(d<=end){
+   var yy=d.getFullYear(),mm=d.getMonth();
+   if(!currentMonthGroup||currentMonthGroup.label!==['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mm]){currentMonthGroup={label:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mm],start:_ganttCols.length};monthGroups.push(currentMonthGroup);}
+   if(!currentYearGroup||currentYearGroup.y!==yy){currentYearGroup={label:yy+'年',y:yy,start:_ganttCols.length};yearGroups.push(currentYearGroup);}
+   _ganttCols.push({label:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mm],start:new Date(d),end:new Date(yy,mm+1,0)});
+   d=new Date(yy,mm+1,1);
+  }
+ }
+ yearGroups.forEach(function(g){g.end=_ganttCols.length;});
+ return {monthGroups:monthGroups,yearGroups:yearGroups};
+}
+
+function pctIn(d,rs,re){
+ var dt=typeof d==='string'?new Date(d).getTime():d.getTime();
+ return((dt-rs)/(re-rs))*100;
+}
+function fmtD(d){if(!d)return'';var dt=new Date(d);var ms=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return ms[dt.getMonth()]+' '+dt.getDate();}
+function stColor(st){return STMAP[st]?STMAP[st].c:'#D0D3D8';}
+function stLabel(st){return STMAP[st]?STMAP[st].t:'未知';}
+var _selectedRid=null;
+
+function scrollToTime(dateStr){
+ if(!dateStr||!_ganttRange.s)return;
+ var pct=pctIn(dateStr,_ganttRange.s,_ganttRange.e);
+ var panel=document.getElementById('panelRight');
+ if(!panel)return;
+ var viewW=panel.clientWidth;
+ var scrollTarget=pct/100*(_ganttTotalW)-viewW/3;
+ if(scrollTarget<0)scrollTarget=0;
+ panel.scrollTo({left:scrollTarget,behavior:'smooth'});
+}
+
+function selectRow(rid){
+ if(_selectedRid===rid){_selectedRid=null;}
+ else{_selectedRid=rid;}
+ document.querySelectorAll('.node-row.selected,.gantt-node.selected').forEach(function(el){el.classList.remove('selected');});
+ if(_selectedRid!==null){
+  var left=document.querySelector('.node-row[data-rid="'+rid+'"]');
+  var right=document.querySelector('.gantt-node[data-rid="'+rid+'"]');
+  if(left)left.classList.add('selected');
+  if(right)right.classList.add('selected');
+ }
+}
+
+function toggleProject(id){
+ var proj=P.find(function(p){return p.id===id;});
+ if(proj)scrollToTime(proj.s);
+ openMap[id]=!openMap[id];
+ render();
+}
+
+// ========== 渲染 ==========
+function render(){
+ var list=filtered();
+ document.getElementById('hint').textContent='共 '+list.length+' 个项目';
+ var allOpen=list.length>0&&list.every(function(p){return !!openMap[p.id];});
+ document.getElementById('toggleAllBtn').textContent=allOpen?'全部折叠':'全部展开';
+ var headH=(scale==='day')?78:52;
+ document.querySelectorAll('.list-header').forEach(function(el){el.style.height=headH+'px';});
+ var groups=buildGanttCols();
+ var n=_ganttCols.length;
+ if(n===0) return;
+ var container=document.getElementById('ganttChart');
+ var containerW=container.parentElement.offsetWidth||800;
+ _ganttColW=Math.max(24,containerW/n);
+ _ganttTotalW=n*_ganttColW;
+ var today=new Date();today.setHours(0,0,0,0);
+ var todayPct=pctIn(today,_ganttRange.s,_ganttRange.e);
+
+ // === build left list HTML ===
+ var linkPerson=function(nm){return '<a href="javascript:void(0)" onclick="jumpToResView(\x27'+nm+'\x27,event)" style="color:var(--primary);text-decoration:none">'+nm+'</a>';};
+ var linkPersons=function(s){if(!s)return'';return s.split(/[、,，]/).map(function(n){return n.trim();}).map(linkPerson).join('、');};
+ var lh='';
+ list.forEach(function(p){
+  var isOpen=!!openMap[p.id];
+  var stCls=p.pct>=100?'done':p.pct>0?'running':'pending';
+  var catColor=CATCLS[p.cat]||'#999';
+  lh+='<div class="project-row'+(isOpen?' expanded':'')+'" onclick="toggleProject('+p.id+')">';
+  lh+='<div style="display:flex;align-items:center;flex:1;min-width:0;padding:0 4px 0 2px">';
+  lh+='<button class="expand-btn'+(isOpen?' open':'')+'"><svg viewBox="0 0 10 10" fill="none"><path d="M3 1l5 4-5 4" stroke="'+stColor(stCls)+'" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
+  lh+='<div class="col-name" style="flex:1;min-width:100px;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center">';
+  lh+='<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+esc(p.nm)+'">'+esc(p.nm)+'</span>';
+  lh+='<span class="tag" style="background:'+catColor+'22;color:'+catColor+'">'+esc(p.cat)+'</span>';
+  lh+='</div>';
+  lh+='<div class="col-date" style="flex-shrink:0;width:120px;text-align:center;font-size:11px;color:var(--text-2)">'+fmtD(p.s)+' ~ '+fmtD(p.e)+'</div>';
+  lh+='<div class="col-days" style="flex-shrink:0;width:50px;text-align:center;font-size:11px;color:var(--text-2)">'+daysB(p.s,p.e)+'天</div>';
+  lh+='<div class="col-resource" style="flex-shrink:0;width:80px;text-align:center;font-size:11px">'+linkPerson(p.mgr)+'</div>';
+  lh+='<div class="col-status" style="flex-shrink:0;width:40px;display:flex;justify-content:center"><span class="dot" style="background:'+stColor(stCls)+'"></span></div>';
+  lh+='</div></div>';
+
+  // nodes
+  if(isOpen){
+   p.nds.forEach(function(nd){
+    var ndStCls=nd.st||'pending';
+    if(nd.t==='m'){
+     if(!nd.d) return;
+     lh+='<div class="node-row milestone" data-rid="'+p.id+'_'+p.nds.indexOf(nd)+'" style="display:flex;align-items:center;padding-left:3px" onclick="event.stopPropagation();selectRow(\''+p.id+'_'+p.nds.indexOf(nd)+'\');scrollToTime(\''+(nd.d||p.s)+'\')">';
+     lh+='<span style="color:'+(ndStCls==='done'?'#1B6BFF':'#ccc')+';font-size:14px;margin-right:4px;flex-shrink:0">◆</span>';
+     lh+='<div class="col-name" style="flex:1;min-width:100px;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--text-2)">'+esc(nd.nm)+'</div>';
+     lh+='<div class="col-date" style="flex-shrink:0;width:120px;text-align:center;font-size:11px;color:var(--text-3)">'+(nd.d?fmtD(nd.d):'—')+'</div>';
+     lh+='<div class="col-days" style="flex-shrink:0;width:50px"></div>';
+     lh+='<div class="col-resource" style="flex-shrink:0;width:80px"></div>';
+     lh+='<div class="col-status" style="flex-shrink:0;width:40px;display:flex;justify-content:center"><span class="dot" style="background:'+stColor(ndStCls)+'"></span></div>';
+     lh+='</div>';
+    } else {
+     lh+='<div class="node-row task" data-rid="'+p.id+'_'+p.nds.indexOf(nd)+'" onclick="event.stopPropagation();selectRow(\''+p.id+'_'+p.nds.indexOf(nd)+'\');scrollToTime(\''+nd.s+'\')" ondblclick="openTaskModal('+p.id+','+p.nds.indexOf(nd)+')">';
+     lh+='<div style="display:flex;align-items:center;flex:1;min-width:0;padding-left:3px">';
+     lh+='<span style="flex-shrink:0;width:18px"></span>';
+     lh+='<div class="col-name" style="flex:1;min-width:100px;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px">'+esc(nd.nm)+'</div>';
+     lh+='<div class="col-date" style="flex-shrink:0;width:120px;text-align:center;font-size:11px;color:var(--text-2)">'+fmtD(nd.s)+' ~ '+fmtD(nd.e)+'</div>';
+     lh+='<div class="col-days" style="flex-shrink:0;width:50px;text-align:center;font-size:11px;color:var(--text-2)">'+daysB(nd.s,nd.e)+'天</div>';
+      lh+='<div class="col-resource" style="flex-shrink:0;width:80px;text-align:center;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+linkPersons(nd.as)+'</div>';
+     lh+='<div class="col-status" style="flex-shrink:0;width:40px;display:flex;justify-content:center"><span class="dot" style="background:'+stColor(ndStCls)+'"></span></div>';
+     lh+='</div></div>';
+    }
+   });
+  }
+ });
+ document.getElementById('listBody').innerHTML=lh||'<div class="empty">暂无项目数据</div>';
+
+ // === build right gantt HTML ===
+ var gh='';
+ // head
+ gh+='<div class="gantt-timeline__head" style="width:'+_ganttTotalW+'px">';
+ // year row
+ if(groups.yearGroups&&groups.yearGroups.length){
+  gh+='<div class="gantt-timeline__row gantt-timeline__row--year">';
+  groups.yearGroups.forEach(function(g){gh+='<div class="gantt-timeline__cell" style="width:'+(g.end-g.start)*_ganttColW+'px">'+esc(g.label)+'</div>';});
+  gh+='</div>';
+ }
+ // month/unit row
+ gh+='<div class="gantt-timeline__row">';
+ if(scale==='day'){
+  // show month row
+  var mg=groups.monthGroups||[];var mStart=0;
+  mg.forEach(function(g,i){
+   var mEnd=i<mg.length-1?mg[i+1].start:n;
+   gh+='<div class="gantt-timeline__cell" style="width:'+(mEnd-g.start)*_ganttColW+'px">'+esc(g.label)+'</div>';
+  });
+  gh+='</div>';
+  // third row: day/week labels
+  gh+='<div class="gantt-timeline__row">';
+  _ganttCols.forEach(function(c){gh+='<div class="gantt-timeline__cell" style="width:'+_ganttColW+'px">'+esc(c.label)+'</div>';});
+ } else {
+  _ganttCols.forEach(function(c){gh+='<div class="gantt-timeline__cell" style="width:'+_ganttColW+'px">'+esc(c.label)+'</div>';});
+ }
+ gh+='</div></div>';
+
+ // rows
+ list.forEach(function(p){
+  var isOpen=!!openMap[p.id];
+  var pL=pctIn(p.s,_ganttRange.s,_ganttRange.e);
+  var pR=pctIn(p.e,_ganttRange.s,_ganttRange.e);
+  var pW=pR-pL;
+  var barColor=p.pct>=100?(new Date(p.e)>new Date(Date.now()-30*864e5)?'#00B42A':'#B8C1CC'):'var(--primary)';
+  // project row
+  // collect done milestones
+  var msPositions=[];
+  p.nds.forEach(function(nd){
+   if(nd.t==='m'&&nd.d&&nd.st==='done'){
+    var pos=pctIn(nd.d,_ganttRange.s,_ganttRange.e);
+    // convert to position relative to project bar
+    var relPos=pW>0?(pos-pL)/pW*100:0;
+    relPos=Math.max(0,Math.min(100,relPos));
+    msPositions.push({pos:relPos,nm:nd.nm,d:nd.d});
+   }
+  });
+  // group by position for horizontal offset
+  var msOffsetMap={};
+  msPositions.forEach(function(ms){
+   var key=ms.pos.toFixed(4);
+   if(!msOffsetMap[key]) msOffsetMap[key]={count:0};
+   ms._idx=msOffsetMap[key].count;
+   msOffsetMap[key].count++;
+  });
+  gh+='<div class="gantt-row" data-gantt-proj="'+p.id+'" style="width:'+_ganttTotalW+'px;height:38px">';
+  gh+='<div style="position:absolute;left:'+pL+'%;width:'+pW+'%;top:8px;height:22px;background:rgba(27,107,255,.08);border:1.5px solid rgba(27,107,255,.3);border-radius:6px;position:relative">';
+  gh+='<div style="width:'+p.pct+'%;height:100%;background:'+barColor+';border-radius:4px 0 0 4px"></div>';
+  // milestone diamonds + labels inside bar
+  var msSz=10;var msHalf=msSz/2;
+  msPositions.forEach(function(ms){
+   var offset=ms._idx*12;
+   gh+='<div style="position:absolute;left:calc('+ms.pos+'% + '+offset+'px - '+msHalf+'px);top:50%;margin-top:-'+msHalf+'px;width:'+msSz+'px;height:'+msSz+'px;background:#fff;border:1.5px solid '+barColor+';transform:rotate(45deg);z-index:3" title="'+esc(ms.nm)+' '+fmtD(ms.d)+'"></div>';
+   gh+='<span style="position:absolute;left:calc('+ms.pos+'% + '+offset+'px);top:-14px;transform:translateX(-50%);font-size:9px;color:var(--text-2);white-space:nowrap;z-index:4;background:var(--white);padding:0 3px;border-radius:2px;box-shadow:0 1px 2px rgba(0,0,0,.08)" title="'+esc(ms.nm)+' '+fmtD(ms.d)+'">'+esc(ms.nm)+'</span>';
+  });
+  gh+='<span style="position:absolute;right:-36px;top:50%;transform:translateY(-50%);font-size:10px;color:'+(p.pct>=100?'var(--text-2)':'var(--primary)')+';font-weight:600;z-index:2">'+p.pct+'%</span>';
+  gh+='</div></div>';
+
+  // precompute staff conflicts per day for this project
+  window._ganttConflictMap={};
+  if(scale==='day'){
+   var dayStaff={};
+   p.nds.forEach(function(nd){
+    if(nd.t!=='k'||!nd.as||!nd.logs) return;
+    var names=nd.as.split(/[、,，]/);
+    logDates(nd.logs).forEach(function(ds){if(!dayStaff[ds])dayStaff[ds]=[];
+     names.forEach(function(n){dayStaff[ds].push({name:n.trim(),nm:nd.nm});});
+    });
+   });
+   Object.keys(dayStaff).forEach(function(ds){
+    var staff=dayStaff[ds];
+    var seen={};
+    var conflicts=[];
+    staff.forEach(function(s){
+     if(seen[s.name]){conflicts.push(s.name);}
+     else{seen[s.name]=1;}
+    });
+    if(conflicts.length>0) window._ganttConflictMap[ds]=[...new Set(conflicts)];
+   });
+  }
+
+  // build overtime map: per-person per-day cumulative hours across all tasks
+  var overtimeMap={};
+  if(scale==='day'){
+   p.nds.forEach(function(nd){
+    if(nd.t!=='k'||!nd.as||!nd.logs) return;
+    var names=nd.as.split(/[、,，]/);
+    logDates(nd.logs).forEach(function(ds,i){
+     var h=logHoursOn(nd.logs,ds);
+     names.forEach(function(nm){
+      nm=nm.trim();
+      var key=nm+'|'+ds;
+      overtimeMap[key]=(overtimeMap[key]||0)+h;
+     });
+    });
+   });
+  }
+
+  if(isOpen){
+   p.nds.forEach(function(nd,ni){
+    var rowH=30;
+    var tColor=nd.st==='done'?'#00B42A':nd.st==='running'?'#1B6BFF':'#B8C1CC';
+    if(nd.t==='m'){
+     if(!nd.d) return;
+     gh+='<div class="gantt-node" data-rid="'+p.id+'_'+ni+'" style="width:'+_ganttTotalW+'px;height:'+rowH+'px">';
+     var mP=pctIn(nd.d,_ganttRange.s,_ganttRange.e);
+     var done=nd.st==='done';
+     var mSz=16;var mHalf=mSz/2;
+     gh+='<div data-gantt-ms="'+p.id+'_'+ni+'" style="position:absolute;left:calc('+mP+'% - '+mHalf+'px);top:'+(rowH/2-mHalf)+'px;width:'+mSz+'px;height:'+mSz+'px;background:'+(done?'#1B6BFF':'#fff')+';border:2px solid '+(done?'#1B6BFF':'#ccc')+';transform:rotate(45deg);display:flex;align-items:center;justify-content:center;z-index:3;cursor:default" title="'+esc(nd.nm)+' '+fmtD(nd.d)+'">'+(done?'<span style="transform:rotate(-45deg);font-size:9px;color:#fff">✓</span>':'')+'</div>';
+     gh+='</div>';
+    } else if(nd.s&&nd.e){
+     gh+='<div class="gantt-node" data-rid="'+p.id+'_'+ni+'" style="width:'+_ganttTotalW+'px;height:'+rowH+'px">';
+     var lastLog=null;var firstLog=null;
+     if(nd.logs&&logDates(nd.logs).length>0){logDates(nd.logs).forEach(function(l){if(!firstLog||l<firstLog)firstLog=l;if(!lastLog||l>lastLog)lastLog=l;});}
+     var actualEnd=lastLog&&lastLog>nd.e?lastLog:nd.e;
+     var totalDays=daysB(nd.s,actualEnd);
+     var tL=pctIn(nd.s,_ganttRange.s,_ganttRange.e);
+     var tR=pctIn(actualEnd,_ganttRange.s,_ganttRange.e);
+     var tW=tR-tL;
+     var planEndDays=daysB(nd.s,nd.e);
+     var outLeft=new Date(nd.s)<new Date(p.s);
+     var outRight=new Date(actualEnd)>new Date(p.e);
+     var isOverdue=outLeft||outRight;
+     var isOverrun=lastLog&&lastLog>nd.e;
+
+     gh+='<div style="position:absolute;left:'+tL+'%;width:'+tW+'%;top:4px;height:22px;border-radius:4px;overflow:hidden;cursor:pointer;'+(isOverdue?'background:rgba(245,63,63,.12);border:1px dashed var(--red);':'')+'" ondblclick="openTaskModal('+p.id+','+p.nds.indexOf(nd)+')" onclick="event.stopPropagation();selectRow(\''+p.id+'_'+p.nds.indexOf(nd)+'\');scrollToTime(\''+nd.s+'\')">';
+
+     if(scale==='day'){
+      // per-day cells
+      var d=new Date(nd.s);d.setHours(0,0,0,0);var eDate=new Date(actualEnd);
+      var dayIdx=0;
+      while(d<=eDate){
+       var ds=d.getFullYear()+'-'+(d.getMonth()<9?'0':'')+(d.getMonth()+1)+'-'+(d.getDate()<10?'0':'')+d.getDate();
+       var logged=nd.logs&&logHas(nd.logs,ds);
+       var isDelay=firstLog&&ds<firstLog;
+       var isOverrunDay=ds>nd.e;
+       var bg;
+       var overtimeH=0;if(nd.as){nd.as.split(/[、,，]/).forEach(function(nm){nm=nm.trim();var ok=nm+'|'+ds;if(overtimeMap[ok])overtimeH=overtimeMap[ok];});}
+       var logH=logHoursOn(nd.logs,ds);
+       if(overtimeH>8&&logged){bg='rgba(255,125,0,.65)';}
+       else if(isDelay){bg='repeating-linear-gradient(45deg,#FF9500 0,#FF9500 2px,rgba(255,149,0,.15) 2px,rgba(255,149,0,.15) 4px)';}
+       else if(logged&&isOverrunDay){bg='rgba(255,125,0,.4)';}
+       else if(logged){var a=Math.max(0.25,Math.min(0.65,logH/8*0.65));bg=nd.st==='done'?'rgba(0,180,42,'+a+')':'rgba(27,107,255,'+a+')';}
+       else if(isOverrunDay){bg='#FFF3E8';}
+       else{bg='#E8EBF0';}
+       gh+='<div data-gantt-tip="'+p.id+'_'+ni+'" data-gantt-date="'+ds+'" style="display:inline-block;width:'+_ganttColW+'px;height:100%;background:'+bg+';box-sizing:border-box;border-right:1px solid rgba(255,255,255,.3);position:relative">';
+       if(logged&&window._ganttConflictMap[ds]){
+        gh+='<span style="position:absolute;top:1px;right:1px;width:6px;height:6px;background:#FF7D00;border-radius:50%" title="⚠ '+window._ganttConflictMap[ds].join('、')+' 同时在多个工单"></span>';
+       }
+       gh+='</div>';
+       d=new Date(d.getTime()+864e5);dayIdx++;
+      }
+     } else {
+      // continuous bar with delay + overrun segments
+      var delayDays=0;
+      if(firstLog&&firstLog>nd.s){delayDays=daysB(nd.s,firstLog)-1;}
+      var delayPct=totalDays>0?(delayDays/totalDays*100):0;
+      var overrunDays=0;
+      if(lastLog&&lastLog>nd.e){overrunDays=daysB(nd.e,lastLog)-1;}
+      var planPct=totalDays>0?(planEndDays/totalDays*100):0;
+      var loggedDays=nd.logs?logDates(nd.logs).length:0;
+      var loggedPct=totalDays>0?(loggedDays/totalDays*100):0;
+      gh+='<div style="width:100%;height:100%;background:#E8EBF0;border-radius:4px;position:relative">';
+      if(delayPct>0){
+       gh+='<div style="width:'+delayPct+'%;height:100%;background:repeating-linear-gradient(45deg,#FF9500 0,#FF9500 2px,rgba(255,149,0,.15) 2px,rgba(255,149,0,.15) 4px);border-radius:4px 0 0 4px;position:absolute;left:0;top:0"></div>';
+       gh+='<div style="width:'+(loggedPct-delayPct)+'%;height:100%;background:'+tColor+';position:absolute;left:'+delayPct+'%;top:0"></div>';
+      } else {
+       gh+='<div style="width:'+Math.min(loggedPct,planPct)+'%;height:100%;background:'+tColor+';border-radius:4px;position:absolute;left:0;top:0"></div>';
+      }
+      if(overrunDays>0){
+       gh+='<div style="width:'+(100-planPct)+'%;height:100%;background:rgba(255,125,0,.4);position:absolute;left:'+planPct+'%;top:0;border-radius:0 4px 4px 0"></div>';
+      }
+      gh+='</div>';
+     }
+     gh+='</div>';
+    }
+    gh+='</div>';
+   });
+  }
+ });
+
+ // wrap in timeline container with grid and today line
+ var gridHtml='';
+ _ganttCols.forEach(function(c,i){gridHtml+='<div style="left:'+i*_ganttColW+'px"></div>';});
+ if(todayPct>=0&&todayPct<=100){
+  gridHtml+='<div class="gantt-today-line" style="left:calc('+todayPct+'% - 1px)"></div>';
+  gridHtml+='<div class="gantt-today-label" style="left:calc('+todayPct+'% + 2px)">今日</div>';
+ }
+
+ var fullHtml='<div class="gantt-timeline" style="width:'+_ganttTotalW+'px;position:relative">'+gh;
+ fullHtml+='<div style="position:absolute;top:0;bottom:0;left:0;right:0;pointer-events:none">'+gridHtml+'</div>';
+ fullHtml+='</div>';
+
+ try{container.innerHTML=fullHtml;}catch(e){container.innerHTML="<div style='padding:20px;color:red'>Render error: "+e.message+"</div>";}
+
+ // sync scroll
+ syncScroll('listBody','panelRight');
+
+ // render resource view
+ renderResourceView();
+}
+
+// ========== 资源视角 ==========
+var resOpenMap = {};
+
+function buildStaffData(){
+  var list=filtered();
+  var staffMap={};
+  list.forEach(function(p){
+    p.nds.forEach(function(nd){
+      if(nd.t!=='k'||!nd.as) return;
+      var names=nd.as.split(/[、,，]/);
+      names.forEach(function(nm){
+        nm=nm.trim(); if(!nm) return;
+        if(!staffMap[nm]) staffMap[nm]={nm:nm,projects:{},tasks:[],days:0,hours:0,overtimeDays:0,dailyData:{}};
+        if(!staffMap[nm].projects[p.id]) staffMap[nm].projects[p.id]=p.nm;
+        staffMap[nm].tasks.push({pid:p.id,proj:p.nm,cat:p.cat,nm:nd.nm,s:nd.s,e:nd.e,st:nd.st,as:nd.as,logs:nd.logs});
+        var dates=logDates(nd.logs);
+        dates.forEach(function(ds){
+          if(!staffMap[nm].dailyData[ds]) staffMap[nm].dailyData[ds]={tasks:[],totalH:0,projCount:0};
+          var h=logHoursOn(nd.logs,ds);
+          staffMap[nm].dailyData[ds].tasks.push({proj:p.nm,nm:nd.nm,h:h,logged:true,done:nd.st==='done'});
+          staffMap[nm].dailyData[ds].totalH+=h;
+          staffMap[nm].dailyData[ds].projCount++;
+        });
+      });
+    });
+  });
+  var staffList=[];
+  Object.keys(staffMap).forEach(function(nm){
+    var s=staffMap[nm];
+    s.projectCount=Object.keys(s.projects).length;
+    s.days=Object.keys(s.dailyData).length;
+    Object.keys(s.dailyData).forEach(function(ds){
+      s.hours+=s.dailyData[ds].totalH;
+      if(s.dailyData[ds].totalH>8) s.overtimeDays++;
+    });
+    staffList.push(s);
+  });
+  return staffList;
+}
+
+function toggleStaff(nm){
+  resOpenMap[nm]=!resOpenMap[nm];
+  renderResourceView();
+}
+
+var resViewMode='day';
+function setResView(mode){
+  resViewMode=mode;
+  document.querySelectorAll('.res-view-btn').forEach(function(b){
+    b.classList.toggle('active',b.getAttribute('data-resview')===mode);
+  });
+  renderResourceView();
+}
+var resSelectedRow=null;
+function clearResSelection(){
+  if(resSelectedRow){
+    resSelectedRow.forEach(function(el){el.style.background='';el.style.boxShadow='';
+      var overlay=el.querySelector('.res-sel-overlay');if(overlay)overlay.remove();
+    });
+    resSelectedRow=null;
+  }
+}
+function selectResRow(el,nm){
+  clearResSelection();
+  var rows=document.querySelectorAll('[data-staff="'+nm+'"][data-staff-role="person"]');
+ resSelectedRow=Array.from(rows);
+ rows.forEach(function(r){
+    r.style.background='rgba(27,107,255,.08)';
+    if(r.querySelector('.res-month-col')||r.style.width){
+      var ov=document.createElement('div');ov.className='res-sel-overlay';
+      ov.style.cssText='position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(27,107,255,.08);pointer-events:none;z-index:3';
+      r.appendChild(ov);
+    }
+  });
+}
+function selectResTask(el,tkS,tkE,viewMode){
+  clearResSelection();
+  var proj=el.getAttribute('data-tkproj'),nm=el.getAttribute('data-tknm');
+  var rows=document.querySelectorAll('[data-tkproj="'+proj+'"][data-tknm="'+nm+'"]');
+  resSelectedRow=Array.from(rows);
+  rows.forEach(function(r){
+    r.style.background='rgba(27,107,255,.08)';
+    if(r.style.width){
+      var ov=document.createElement('div');ov.className='res-sel-overlay';
+      ov.style.cssText='position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(27,107,255,.08);pointer-events:none;z-index:3';
+      r.appendChild(ov);
+    }
+  });
+  if(!tkS)return;
+  var panelRight2=document.getElementById('panelRight2');
+  if(!panelRight2)return;
+  if(viewMode==='month'){
+    var d=new Date(tkS);d.setHours(0,0,0,0);d.setDate(1);
+    var ds=d.getFullYear()+'-'+(d.getMonth()<9?'0':'')+(d.getMonth()+1);
+    var cols=document.querySelectorAll('#resourceChart .res-month-col');
+    for(var i=0;i<cols.length;i++){if(cols[i].getAttribute('data-ym')===ds){cols[i].scrollIntoView({behavior:'smooth',block:'nearest',inline:'start'});break;}}
+  }else{
+    var target=new Date(tkS);target.setHours(0,0,0,0);
+    var range=getTimeRange();
+    var tw=getTimeWindow();
+    if(tw)range={s:new Date(tw.s),e:new Date(tw.e)};
+    var containerW=panelRight2.offsetWidth||800;
+    var maxDays=365;var dS=new Date(range.s);dS.setHours(0,0,0,0);
+    var eD=new Date(range.e);if((eD.getTime()-dS.getTime())/864e5>maxDays)eD=new Date(dS.getTime()+maxDays*864e5);
+    var daysDiff=Math.floor((target.getTime()-dS.getTime())/864e5);
+    var totalDays=Math.floor((eD.getTime()-dS.getTime())/864e5)+1;
+    if(totalDays<=0)return;
+    var colW=Math.max(24,containerW/totalDays);
+    var scrollLeft=daysDiff*colW-60;
+    if(scrollLeft<0)scrollLeft=0;
+    panelRight2.scrollTo({left:scrollLeft,behavior:'smooth'});
+  }
+}
+
+var resTipTimer=null;
+function showResTip(el,nm,ds){
+  clearTimeout(resTipTimer);
+  var tip=document.getElementById('resTooltip');if(!tip)return;
+  var staffData=buildStaffData();var person=null;
+  for(var i=0;i<staffData.length;i++){if(staffData[i].nm===nm){person=staffData[i];break;}}
+  if(!person||!person.dailyData||!person.dailyData[ds]){tip.style.display='none';return;}
+  var dd=person.dailyData[ds];
+  var h='<div style="font-weight:600;margin-bottom:8px;color:var(--text-1)">'+esc(nm)+' · '+ds+'</div>';
+  h+='<div style="margin-bottom:6px">总工时：<b style="color:'+(dd.totalH>8?'var(--orange)':'var(--primary)')+'">'+Math.round(dd.totalH)+'h</b>'+(dd.totalH>8?' <span style="color:var(--orange);font-size:11px">⚠ 超负荷</span>':'')+'</div>';
+  if(dd.tasks&&dd.tasks.length>0){
+    h+='<div style="font-size:11px;color:var(--text-3);margin-bottom:4px">工单明细：</div>';
+    dd.tasks.forEach(function(t){
+      var stLabel=t.done?'已完成':'进行中';
+      var stColor=t.done?'var(--green)':'var(--primary)';
+      h+='<div style="display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid var(--border)">'+
+        '<span style="width:4px;height:4px;border-radius:50%;background:'+stColor+';flex-shrink:0"></span>'+
+        '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(t.proj)+' · '+esc(t.nm)+'</span>'+
+        '<span style="color:var(--text-3);font-size:11px;flex-shrink:0">'+Math.round(t.h)+'h</span>'+
+        '</div>';
+    });
+  }
+  if(dd.tasks&&dd.tasks.length>1){
+    h+='<div style="margin-top:6px;font-size:11px;color:var(--orange)">⚠ 人员冲突：当天涉及 '+dd.tasks.length+' 个工单</div>';
+  }
+  tip.innerHTML=h;tip.style.display='block';
+  var rect=el.getBoundingClientRect();
+  var left=rect.right+8;var top=rect.top;
+  if(left+320>window.innerWidth)left=rect.left-328;
+  if(top+tip.offsetHeight>window.innerHeight)top=window.innerHeight-tip.offsetHeight-8;
+  tip.style.left=left+'px';tip.style.top=top+'px';
+}
+function hideResTip(){clearTimeout(resTipTimer);var tip=document.getElementById('resTooltip');if(tip)tip.style.display='none';}
+function showGanttProjTip(evt,pid){
+  clearTimeout(ganttTipTimer);
+  var tip=document.getElementById('resTooltip');if(!tip)return;
+  var p=P.find(function(x){return x.id===parseInt(pid);});if(!p)return;
+  var totalNds=p.nds.filter(function(n){return n.t==='k';}).length;
+  var doneNds=p.nds.filter(function(n){return n.t==='k'&&n.st==='done';}).length;
+  var runNds=p.nds.filter(function(n){return n.t==='k'&&n.st==='running';}).length;
+  var doneMs=p.nds.filter(function(n){return n.t==='m'&&n.st==='done';}).length;
+  var h='<div style="font-weight:600;margin-bottom:6px;color:var(--text-1)">'+esc(p.nm)+'</div>';
+  h+='<div style="display:flex;gap:16px;margin-bottom:6px">';
+  h+='<div>类型：<b>'+esc(p.cat)+'</b></div>';
+  h+='<div>经理：<b>'+esc(p.mgr)+'</b></div>';
+  h+='</div>';
+  h+='<div style="font-size:11px;color:var(--text-3);margin-bottom:4px">'+fmtD(p.s)+' ~ '+fmtD(p.e)+'（'+daysB(p.s,p.e)+'天）</div>';
+  h+='<div style="font-size:11px;color:var(--text-3);margin-bottom:4px">进度 '+p.pct+'% · 里程碑 '+doneMs+'/'+p.nds.filter(function(n){return n.t==='m'&&n.d;}).length+'</div>';
+  h+='<div style="font-size:11px;color:var(--text-3)">工单：'+runNds+' 进行中 · '+doneNds+' 已完成 · '+(totalNds-runNds-doneNds)+' 未执行</div>';
+  tip.innerHTML=h;tip.style.display='block';
+  var left=evt.clientX+12,top=evt.clientY+12;
+  if(left+300>window.innerWidth)left=evt.clientX-308;
+  if(top+tip.offsetHeight>window.innerHeight)top=window.innerHeight-tip.offsetHeight-8;
+  tip.style.left=left+'px';tip.style.top=top+'px';
+}
+function showGanttMsTip(evt,rid){
+  clearTimeout(ganttTipTimer);
+  var tip=document.getElementById('resTooltip');if(!tip)return;
+  var parts=rid.split('_');var pid=parseInt(parts[0]),ni=parseInt(parts[1]);
+  var p=P.find(function(x){return x.id===pid;});if(!p)return;
+  var nd=p.nds[ni];if(!nd)return;
+  var h='<div style="font-weight:600;margin-bottom:6px;color:var(--text-1)">'+esc(p.nm)+'</div>';
+  h+='<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">';
+  h+='<span style="width:10px;height:10px;background:'+(nd.st==='done'?'#1B6BFF':'#ccc')+';transform:rotate(45deg);display:inline-block"></span>';
+  h+='<span>'+esc(nd.nm)+'</span></div>';
+  h+='<div style="font-size:11px;color:var(--text-3);margin-bottom:4px">日期：'+(nd.d?fmtD(nd.d):'未设定')+'</div>';
+  h+='<div style="font-size:11px;color:var(--text-3)">状态：'+(nd.st==='done'?'<span style="color:#00B42A">已完成</span>':'<span style="color:#D0D3D8">未完成</span>')+'</div>';
+  tip.innerHTML=h;tip.style.display='block';
+  var left=evt.clientX+12,top=evt.clientY+12;
+  if(left+250>window.innerWidth)left=evt.clientX-258;
+  if(top+tip.offsetHeight>window.innerHeight)top=window.innerHeight-tip.offsetHeight-8;
+  tip.style.left=left+'px';tip.style.top=top+'px';
+}
+function showGanttBarTip(evt,rid){
+  clearTimeout(ganttTipTimer);
+  var tip=document.getElementById('resTooltip');if(!tip)return;
+  var parts=rid.split('_');var pid=parseInt(parts[0]),ni=parseInt(parts[1]);
+  var p=P.find(function(x){return x.id===pid;});if(!p)return;
+  var nd=p.nds[ni];if(!nd)return;
+  var loggedDays=nd.logs?logDates(nd.logs).length:0;
+  var planDays=daysB(nd.s,nd.e);
+  var lastLog=null,firstLog=null;
+  if(nd.logs){nd.logs.forEach(function(l){var d=typeof l==='string'?l:l.d;if(!firstLog||d<firstLog)firstLog=d;if(!lastLog||d>lastLog)lastLog=d;});}
+  var isDelay=firstLog&&firstLog>nd.s;
+  var isOverrun=lastLog&&lastLog>nd.e;
+  var logH=0;if(nd.logs)nd.logs.forEach(function(l){logH+=(typeof l==='string'?8:(l.h||0));});
+  var h='<div style="font-weight:600;margin-bottom:6px;color:var(--text-1)">'+esc(p.nm)+'</div>';
+  h+='<div style="font-size:12px;margin-bottom:6px">'+esc(nd.nm)+'</div>';
+  h+='<div style="font-size:11px;color:var(--text-3);margin-bottom:4px">计划：'+fmtD(nd.s)+' ~ '+fmtD(nd.e)+'（'+planDays+'天）</div>';
+  h+='<div style="font-size:11px;color:var(--text-3);margin-bottom:4px">打卡：'+loggedDays+'/'+planDays+'天 · '+logH+'h</div>';
+  if(isDelay)h+='<div style="font-size:11px;color:var(--orange);margin-bottom:4px">⚠ 延迟开工（首次打卡 '+fmtD(firstLog)+'）</div>';
+  if(isOverrun)h+='<div style="font-size:11px;color:var(--orange);margin-bottom:4px">⚠ 超期执行（计划到 '+fmtD(nd.e)+'）</div>';
+  if(nd.as){
+    var persons2=nd.as.split(/[、,，]/).map(function(n){return n.trim();});
+    var totalH2=0;if(nd.logs)nd.logs.forEach(function(l){totalH2+=(typeof l==='string'?8:(l.h||0));});
+    var perH2=persons2.length>0?Math.round(totalH2/persons2.length*10)/10:totalH2;
+    h+='<div style="font-size:11px;color:var(--text-3);margin-top:6px;padding-top:6px;border-top:1px solid var(--border)">';
+    h+='<div style="margin-bottom:4px">执行人工时：</div>';
+    persons2.forEach(function(nm){
+      h+='<div style="display:flex;justify-content:space-between;gap:16px">';
+      h+='<span>'+esc(nm)+'</span><span style="color:var(--text-1)">'+perH2+'h</span></div>';
+    });
+    h+='<div style="display:flex;justify-content:space-between;gap:16px;margin-top:3px;padding-top:3px;border-top:1px dashed var(--border)">';
+    h+='<span style="font-weight:500">合计</span><span style="font-weight:600;color:var(--primary)">'+totalH2+'h</span></div>';
+    h+='</div>';
+  }
+  tip.innerHTML=h;tip.style.display='block';
+  var left=evt.clientX+12,top=evt.clientY+12;
+  if(left+300>window.innerWidth)left=evt.clientX-308;
+  if(top+tip.offsetHeight>window.innerHeight)top=window.innerHeight-tip.offsetHeight-8;
+  tip.style.left=left+'px';tip.style.top=top+'px';
+}
+function showGanttTip(el,rid,ds){
+  clearTimeout(resTipTimer);
+  var tip=document.getElementById('resTooltip');if(!tip)return;
+  var parts=rid.split('_');var pid=parseInt(parts[0]),ni=parseInt(parts[1]);
+  var p=P.find(function(x){return x.id===pid;});if(!p)return;
+  var nd=p.nds[ni];if(!nd||nd.t!=='k')return;
+  var logged=nd.logs&&logHas(nd.logs,ds);
+  var logH=logHoursOn(nd.logs,ds);
+  var isDelay=false,firstLog=null;
+  if(nd.logs&&logDates(nd.logs).length>0){nd.logs.forEach(function(l){var ld=typeof l==='string'?l:l.d;if(!firstLog||ld<firstLog)firstLog=ld;});}
+  if(firstLog&&ds<firstLog)isDelay=true;
+  var isOverrun=ds>nd.e;
+  var h='<div style="font-weight:600;margin-bottom:6px;color:var(--text-1)">'+esc(p.nm)+' · '+esc(nd.nm)+'</div>';
+  h+='<div style="font-size:11px;color:var(--text-3);margin-bottom:8px">'+ds+'</div>';
+  h+='<div style="display:flex;gap:16px;margin-bottom:6px">';
+  h+='<div>工时：<b style="color:'+(logged?(logH>8?'var(--orange)':'var(--primary)'):'var(--text-3)')+'">'+(logged?Math.round(logH):0)+'h</b>'+(logged&&logH>8?' <span style="color:var(--orange);font-size:11px">⚠ 超负荷</span>':'')+'</div>';
+  h+='<div>状态：<b style="color:'+stColor(nd.st)+'">'+stLabel(nd.st)+'</b></div>';
+  h+='</div>';
+  if(isDelay)h+='<div style="font-size:11px;color:var(--orange);margin-bottom:4px">⚠ 延迟开工（首次打卡 '+fmtD(firstLog)+'）</div>';
+  if(isOverrun&&logged)h+='<div style="font-size:11px;color:var(--orange);margin-bottom:4px">⚠ 超期执行（计划到 '+fmtD(nd.e)+'）</div>';
+  if(nd.as){
+    var persons=nd.as.split(/[、,，]/).map(function(n){return n.trim();});
+    var perH=persons.length>0?Math.round(logH/persons.length*10)/10:logH;
+    h+='<div style="font-size:11px;color:var(--text-3);margin-top:6px;padding-top:6px;border-top:1px solid var(--border)">';
+    h+='<div style="margin-bottom:4px">执行人工时：</div>';
+    persons.forEach(function(nm,i){
+      h+='<div style="display:flex;justify-content:space-between;gap:16px">';
+      h+='<span>'+esc(nm)+'</span><span style="color:var(--text-1)">'+perH+'h</span></div>';
+    });
+    h+='<div style="display:flex;justify-content:space-between;gap:16px;margin-top:3px;padding-top:3px;border-top:1px dashed var(--border)">';
+    h+='<span style="font-weight:500">合计</span><span style="font-weight:600;color:var(--primary)">'+logH+'h</span></div>';
+    h+='</div>';
+  }
+  if(logged&&window._ganttConflictMap[ds]&&window._ganttConflictMap[ds].length>0){h+='<div style="font-size:11px;color:var(--orange);margin-top:4px">⚠ 人员冲突：'+esc(window._ganttConflictMap[ds].join('、'))+'</div>';}
+  tip.innerHTML=h;tip.style.display='block';
+  var rect=el.getBoundingClientRect();
+  var left=rect.right+8;var top=rect.top;
+  if(left+300>window.innerWidth)left=rect.left-308;
+  if(top+tip.offsetHeight>window.innerHeight)top=window.innerHeight-tip.offsetHeight-8;
+  tip.style.left=left+'px';tip.style.top=top+'px';
+}
+var ganttTipTimer=null;
+document.addEventListener('mouseover',function(e){
+  // 甘特图 tooltip
+  var gel=e.target.closest('[data-gantt-tip][data-gantt-date]');
+  if(gel){var rid=gel.getAttribute('data-gantt-tip'),ds=gel.getAttribute('data-gantt-date');ganttTipTimer=setTimeout(function(){showGanttTip(gel,rid,ds);},200);return;}
+  var gbar=e.target.closest('[data-gantt-bar]');
+  if(gbar){var rid2=gbar.getAttribute('data-gantt-bar');ganttTipTimer=setTimeout(function(){showGanttBarTip(gbar,rid2);},200);return;}
+  var gnrow=e.target.closest('.gantt-node[data-rid]');
+  if(gnrow&&!e.target.closest('[data-gantt-tip]')&&!e.target.closest('[data-gantt-ms]')){
+    var rid3=gnrow.getAttribute('data-rid');
+    var parts3=rid3.split('_');var p3=P.find(function(x){return x.id===parseInt(parts3[0]);});
+    if(p3&&p3.nds[parseInt(parts3[1])]&&p3.nds[parseInt(parts3[1])].t==='k'){
+      ganttTipTimer=setTimeout(function(){showGanttBarTip(e,rid3);},200);return;
+    }
+  }
+  var gproj=e.target.closest('[data-gantt-proj]');
+  if(gproj){var pid=gproj.getAttribute('data-gantt-proj');ganttTipTimer=setTimeout(function(){showGanttProjTip(e,pid);},200);return;}
+  var gms=e.target.closest('[data-gantt-ms]');
+  if(gms){var msrid=gms.getAttribute('data-gantt-ms');ganttTipTimer=setTimeout(function(){showGanttMsTip(e,msrid);},200);return;}
+  clearTimeout(ganttTipTimer);
+  // 资源视角 tooltip
+  var el=e.target.closest('[data-staff-tip][data-date]');
+  if(el){var nm=el.getAttribute('data-staff-tip'),ds=el.getAttribute('data-date');resTipTimer=setTimeout(function(){showResTip(el,nm,ds);},200);}
+  else{
+    el=e.target.closest('[data-staff-tip][data-ym-tip]');
+    if(el){var nm=el.getAttribute('data-staff-tip'),ym=el.getAttribute('data-ym-tip');resTipTimer=setTimeout(function(){showResTipMonth(el,nm,ym);},200);}
+    else if(!e.target.closest('#resTooltip')){hideResTip();}
+  }
+});
+document.addEventListener('mouseout',function(e){
+  if(e.target.closest('#resTooltip'))return;
+  var el=e.target.closest('[data-staff-tip][data-date]');
+  if(el){clearTimeout(resTipTimer);}
+  var gel=e.target.closest('[data-gantt-tip][data-gantt-date]');
+  if(gel){clearTimeout(ganttTipTimer);}
+  var gbar2=e.target.closest('[data-gantt-bar]');
+  if(gbar2){clearTimeout(ganttTipTimer);}
+  var gnrow2=e.target.closest('.gantt-node[data-rid]');
+  if(gnrow2){clearTimeout(ganttTipTimer);}
+  var gproj2=e.target.closest('[data-gantt-proj]');
+  if(gproj2){clearTimeout(ganttTipTimer);}
+  var gms2=e.target.closest('[data-gantt-ms]');
+  if(gms2){clearTimeout(ganttTipTimer);}
+});
+
+function showResTipMonth(el,nm,ym){
+  clearTimeout(resTipTimer);
+  var tip=document.getElementById('resTooltip');if(!tip)return;
+  var staffData=buildStaffData();var person=null;
+  for(var i=0;i<staffData.length;i++){if(staffData[i].nm===nm){person=staffData[i];break;}}
+  if(!person||!person.dailyData){tip.style.display='none';return;}
+  var totalDays=0,totalH=0,overtimeDays=0,taskMap={};
+  Object.keys(person.dailyData).forEach(function(ds){
+    if(ds.substring(0,7)===ym){
+      var dd=person.dailyData[ds];totalDays++;totalH+=dd.totalH;
+      if(dd.totalH>8)overtimeDays++;
+      if(dd.tasks)dd.tasks.forEach(function(t){var k=t.proj+'·'+t.nm;if(!taskMap[k])taskMap[k]={proj:t.proj,nm:t.nm,days:0,hours:0,done:t.done};taskMap[k].days++;taskMap[k].hours+=t.h;});
+    }
+  });
+  if(totalDays===0){tip.style.display='none';return;}
+  var avgH=totalDays>0?Math.round(totalH/totalDays):0;
+  var h='<div style="font-weight:600;margin-bottom:8px;color:var(--text-1)">'+esc(nm)+' · '+ym+'</div>';
+  h+='<div style="display:flex;gap:12px;margin-bottom:8px">';
+  h+='<div>打卡天数：<b>'+totalDays+'</b> 天</div>';
+  h+='<div>总工时：<b style="color:'+(totalH>totalDays*8?'var(--orange)':'var(--primary)')+'">'+Math.round(totalH)+'h</b></div>';
+  h+='<div>日均：<b>'+avgH+'h</b></div>';
+  h+='</div>';
+  if(overtimeDays>0)h+='<div style="margin-bottom:6px;font-size:11px;color:var(--orange)">⚠ 超负荷 '+overtimeDays+' 天</div>';
+  var tks=Object.values(taskMap);tks.sort(function(a,b){return b.hours-a.hours;});
+  if(tks.length>0){
+    h+='<div style="font-size:11px;color:var(--text-3);margin-bottom:4px">工单明细：</div>';
+    tks.forEach(function(t){
+      var stColor=t.done?'var(--green)':'var(--primary)';
+      h+='<div style="display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid var(--border)">'+
+        '<span style="width:4px;height:4px;border-radius:50%;background:'+stColor+';flex-shrink:0"></span>'+
+        '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(t.proj)+' · '+esc(t.nm)+'</span>'+
+        '<span style="color:var(--text-3);font-size:11px;flex-shrink:0">'+t.days+'天 '+Math.round(t.hours)+'h</span>'+
+        '</div>';
+    });
+  }
+  tip.innerHTML=h;tip.style.display='block';
+  var rect=el.getBoundingClientRect();
+  var left=rect.right+8;var top=rect.top;
+  if(left+320>window.innerWidth)left=rect.left-328;
+  if(top+tip.offsetHeight>window.innerHeight)top=window.innerHeight-tip.offsetHeight-8;
+  tip.style.left=left+'px';tip.style.top=top+'px';
+}
+
+function renderResourceView(){
+  var staffList=buildStaffData();
+  var listBody2=document.getElementById('listBody2');
+  var resourceChart=document.getElementById('resourceChart');
+  if(!listBody2||!resourceChart) return;
+  
+  // update header
+  var hasOpen=Object.keys(resOpenMap).some(function(k){return resOpenMap[k];});
+  document.getElementById('rh1').textContent=hasOpen?'工单':'资源';
+  document.getElementById('rh2').textContent=hasOpen?'计划时间':'项目数';
+  
+  if(!staffList.length){
+    listBody2.innerHTML='<div class="empty">暂无资源数据</div>';
+    resourceChart.innerHTML='<div class="empty">暂无资源数据</div>';
+    return;
+  }
+
+  // === 时间范围 ===
+  var tw=getTimeWindow();
+  var range;
+  if(tw){range={s:new Date(tw.s),e:new Date(tw.e)};}
+  else{range=getTimeRange();}
+  // 资源视角：结束时间至少覆盖到今天+2个月
+  var todayPlus2=new Date();todayPlus2.setMonth(todayPlus2.getMonth()+2);
+  if(range.e<todayPlus2)range.e=todayPlus2;
+  
+  var resCols=[];var resMonthGroups=[];var resYearGroups=[];var curMG=null;var curYG=null;
+  var d=new Date(range.s);d.setHours(0,0,0,0);
+  var eD=new Date(range.e);
+  var maxDays=365;
+  if((eD.getTime()-d.getTime())/864e5>maxDays) eD=new Date(d.getTime()+maxDays*864e5);
+  
+  if(resViewMode==='month'){
+    d.setDate(1);
+    while(d<=eD){
+      var yy=d.getFullYear(),mm=d.getMonth();
+      var label=yy+'年'+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mm];
+      var nextMonth=new Date(yy,mm+1,1);
+      var endOfMonth=new Date(nextMonth.getTime()-1);
+      resCols.push({label:label,start:new Date(d),end:endOfMonth,year:yy,month:mm,ds:yy+'-'+(mm<9?'0':'')+(mm+1)});
+      d=nextMonth;
+    }
+  } else {
+    while(d<=eD){
+      var yy=d.getFullYear(),mm=d.getMonth();
+      if(!curMG||curMG.label!==['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mm]){curMG={label:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mm],start:resCols.length};resMonthGroups.push(curMG);}
+      if(!curYG||curYG.y!==yy){curYG={label:yy+'年',y:yy,start:resCols.length};resYearGroups.push(curYG);}
+      var ds=d.getFullYear()+'-'+(d.getMonth()<9?'0':'')+(d.getMonth()+1)+'-'+(d.getDate()<10?'0':'')+d.getDate();
+      resCols.push({label:d.getDate()+'',start:new Date(d),end:new Date(d),ds:ds});
+      d=new Date(d.getTime()+864e5);
+    }
+    resYearGroups.forEach(function(g){g.end=resCols.length;});
+  }
+  
+  var rn=resCols.length;
+  if(rn===0){listBody2.innerHTML='<div class="empty">暂无数据</div>';resourceChart.innerHTML='<div class="empty">暂无数据</div>';return;}
+  
+  var containerW=resourceChart.parentElement.offsetWidth||800;
+  var colW=resViewMode==='month'?Math.max(80,containerW/rn):Math.max(24,containerW/rn);
+  var totalW=rn*colW;
+  
+  var today=new Date();today.setHours(0,0,0,0);
+  var todayStr=today.getFullYear()+'-'+(today.getMonth()<9?'0':'')+(today.getMonth()+1)+'-'+(today.getDate()<10?'0':'')+today.getDate();
+
+  // === 左侧面板 ===
+  var lh='';
+  staffList.forEach(function(s){
+    var isOpen=!!resOpenMap[s.nm];
+    var avatar=s.nm.charAt(0);
+    
+    var hasRunning=false,hasDone=false;
+    s.tasks.forEach(function(tk){if(tk.st==='running')hasRunning=true;if(tk.st==='done')hasDone=true;});
+    var staffSt=hasRunning?'#1B6BFF':hasDone?'#00B42A':'#D0D3D8';
+    
+    var staffBorderStyle=isOpen?'border:1.5px solid #D0D3D8;border-bottom:none;':'';
+    lh+='<div class="project-row'+(isOpen?' expanded':'')+'" data-staff-role="person" data-staff="'+esc(s.nm)+'" style="height:42px;'+staffBorderStyle+'" onclick="toggleStaff(\''+esc(s.nm).replace(/'/g,"\\'")+'\');selectResRow(this,\''+esc(s.nm).replace(/'/g,"\\'")+'\')" ondblclick="openStaffModal(\''+esc(s.nm).replace(/'/g,"\\'")+'\')">';
+    lh+='<div style="display:flex;align-items:center;flex:1;min-width:0;padding:0 4px 0 2px">';
+    lh+='<button class="expand-btn'+(isOpen?' open':'')+'"><svg viewBox="0 0 10 10" fill="none"><path d="M3 1l5 4-5 4" stroke="#1B6BFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
+    lh+='<div style="width:24px;height:24px;border-radius:50%;background:#1B6BFF;color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin:0 4px">'+esc(avatar)+'</div>';
+    lh+='<div class="col-name" style="flex-shrink:0;flex:1;min-width:100px;padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500" title="'+esc(s.nm)+'">'+esc(s.nm)+'</div>';
+    lh+='<div class="col-date" style="flex-shrink:0;width:120px;text-align:center;font-size:11px;color:var(--text-2);white-space:nowrap">'+s.projectCount+'</div>';
+    lh+='<div class="col-days" style="flex-shrink:0;width:70px;text-align:center;font-size:11px;color:var(--text-2)">'+s.days+'天</div>';
+    lh+='<div class="col-resource" style="flex-shrink:0;width:70px;text-align:center;font-size:11px;color:var(--text-2)">'+Math.round(s.hours)+'h</div>';
+    lh+='<div class="col-status" style="flex-shrink:0;width:40px;display:flex;justify-content:center"><span class="dot" style="background:'+staffSt+'"></span></div>';
+    lh+='</div></div>';
+    
+    if(isOpen){
+      s.tasks.forEach(function(tk){
+        var tkLogged=tk.logs?logDates(tk.logs).length:0;
+        var tkHours=0;
+        if(tk.logs)tk.logs.forEach(function(l){tkHours+=(typeof l==='string'?8:(l.h||0));});
+        lh+='<div class="node-row task" style="height:30px;cursor:pointer" onclick="selectResTask(this,\''+esc(tk.s)+'\',\''+esc(tk.e)+'\',\''+resViewMode+'\')" ondblclick="openResTaskModal(\''+esc(tk.proj).replace(/'/g,"\\'")+'\',\''+esc(tk.nm).replace(/'/g,"\\'")+'\')" data-tkproj="'+esc(tk.proj)+'" data-tknm="'+esc(tk.nm)+'">';
+        lh+='<div style="display:flex;align-items:center;flex:1;min-width:0;padding-left:24px">';
+        lh+='<div class="col-name" style="flex-shrink:0;flex:1;min-width:100px;padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--text-2)" title="'+esc(tk.proj)+' · '+esc(tk.nm)+'"><span style="color:var(--text-3);font-size:10px">'+esc(tk.proj)+' · </span>'+esc(tk.nm)+'</div>';
+
+        lh+='<div class="col-date" style="flex-shrink:0;width:120px;text-align:center;font-size:10px;color:var(--text-3);white-space:nowrap">'+fmtD(tk.s)+' ~ '+fmtD(tk.e)+'</div>';
+        lh+='<div class="col-days" style="flex-shrink:0;width:70px;text-align:center;font-size:10px;color:var(--text-3)">'+tkLogged+'</div>';
+        lh+='<div class="col-resource" style="flex-shrink:0;width:70px;text-align:center;font-size:10px;color:var(--text-3)">'+tkHours+'h</div>';
+        lh+='<div class="col-status" style="flex-shrink:0;width:40px;display:flex;justify-content:center"><span class="dot" style="background:'+stColor(tk.st)+'"></span></div>';
+        lh+='</div></div>';
+      });
+    }
+  });
+  listBody2.innerHTML=lh;
+
+  // === 右侧面板 ===
+  var gh='';
+  gh+='<div class="gantt-timeline__head" style="width:'+totalW+'px">';
+  if(resViewMode==='month'){
+    gh+='<div class="gantt-timeline__row gantt-timeline__row--year">';
+    resCols.forEach(function(c){var ym=c.year+'-'+(c.month<9?'0':'')+(c.month+1);gh+='<div class="gantt-timeline__cell res-month-col" data-ym="'+ym+'" style="width:'+colW+'px">'+esc(c.label)+'</div>';});
+    gh+='</div>';
+  } else {
+    gh+='<div class="gantt-timeline__row gantt-timeline__row--year">';
+    resYearGroups.forEach(function(g){gh+='<div class="gantt-timeline__cell" style="width:'+(g.end-g.start)*colW+'px">'+esc(g.label)+'</div>';});
+    gh+='</div>';
+    gh+='<div class="gantt-timeline__row">';
+    var mgArr=resMonthGroups||[];
+    mgArr.forEach(function(g,i){
+      var mEnd=i<mgArr.length-1?mgArr[i+1].start:rn;
+      gh+='<div class="gantt-timeline__cell" style="width:'+(mEnd-g.start)*colW+'px">'+esc(g.label)+'</div>';
+    });
+    gh+='</div>';
+    gh+='<div class="gantt-timeline__row">';
+    resCols.forEach(function(c){gh+='<div class="gantt-timeline__cell" style="width:'+colW+'px">'+esc(c.label)+'</div>';});
+    gh+='</div>';
+  }
+  gh+='</div>';
+
+  staffList.forEach(function(s){
+    var staffBorder=resOpenMap[s.nm]?'border:1.5px solid #D0D3D8;border-bottom:none;':'border-bottom:1px solid var(--border);';
+    gh+='<div data-staff-role="person" data-staff="'+esc(s.nm)+'" style="width:'+totalW+'px;height:42px;position:relative;'+staffBorder+';overflow:hidden">';
+    var staffMinS=null,staffMaxE=null;
+    s.tasks.forEach(function(tk){if(tk.s){var d=new Date(tk.s);if(!staffMinS||d<staffMinS)staffMinS=d;}if(tk.e){var d2=new Date(tk.e);if(!staffMaxE||d2>staffMaxE)staffMaxE=d2;}});
+    var planStartIdx=-1,planEndIdx=-1;
+    if(staffMinS&&staffMaxE){
+      for(var si=0;si<resCols.length;si++){if(planStartIdx<0&&resCols[si].start>=staffMinS)planStartIdx=si;if(resCols[si].end<=staffMaxE)planEndIdx=si;}
+    }
+    resCols.forEach(function(c,ci){
+      if(resViewMode==='month'){
+        var ym=c.year+'-'+(c.month<9?'0':'')+(c.month+1);
+        var monthlyMap={};
+        Object.keys(s.dailyData).forEach(function(ds){
+          var dym=ds.substring(0,7);
+          if(!monthlyMap[dym])monthlyMap[dym]={days:0,hours:0,overtimeDays:0,projCount:0,tasks:[]};
+          var dd2=s.dailyData[ds];
+          monthlyMap[dym].days++;monthlyMap[dym].hours+=dd2.totalH;
+          if(dd2.totalH>8)monthlyMap[dym].overtimeDays++;
+          monthlyMap[dym].projCount=Math.max(monthlyMap[dym].projCount,dd2.projCount);
+          dd2.tasks.forEach(function(t){monthlyMap[dym].tasks.push(t);});
+        });
+        var md=monthlyMap[ym];
+        var bg='#FFFFFF';var html='';
+        if(md&&md.days>0){
+          var density=Math.min(0.8,md.days/22);
+          bg='rgba(27,107,255,'+density+')';
+          html='<div style="font-size:9px;color:#fff;text-align:center;line-height:1.3;padding:2px">'+md.days+'天<br>'+Math.round(md.hours)+'h</div>';
+          if(md.overtimeDays>0)html+='<span style="position:absolute;bottom:1px;right:1px;font-size:8px;color:#fff">⚠'+md.overtimeDays+'</span>';
+          if(md.projCount>1)html+='<span style="position:absolute;top:1px;right:1px;width:6px;height:6px;background:#FF7D00;border-radius:50%"></span>';
+        }
+        var planBorder='';
+        gh+='<div data-ym-tip="'+ym+'" data-staff-tip="'+esc(s.nm)+'" style="float:left;width:'+colW+'px;height:38px;background:'+bg+';'+planBorder+'position:relative;overflow:hidden;cursor:default">'+html+'</div>';
+      } else {
+        var dd=s.dailyData[c.ds];
+        var bg='#FFFFFF',bdr='border-right:1px solid rgba(0,0,0,.04);';
+        var colorDot='';
+        if(dd){
+          if(dd.totalH>8){bg='rgba(255,125,0,.65)';}
+          else if(dd.tasks.length>0){
+            var allDone=dd.tasks.every(function(t){return t.done;});
+            var alpha=Math.max(0.25,Math.min(0.65,dd.totalH/8*0.65));
+            bg=allDone?'rgba(0,180,42,'+alpha+')':'rgba(27,107,255,'+alpha+')';
+          }
+          if(dd.projCount>1){colorDot='<span style="position:absolute;top:1px;right:1px;width:6px;height:6px;background:#FF7D00;border-radius:50%"></span>';}
+        }else{
+          var inPlan=false;
+          s.tasks.forEach(function(tk){if(tk.s&&tk.e&&c.start>=new Date(tk.s)&&c.start<=new Date(tk.e))inPlan=true;});
+          var isOverdue=false;
+          s.tasks.forEach(function(tk){if(tk.st==='running'&&tk.e&&c.start>new Date(tk.e)&&tk.logs&&logHas(tk.logs,c.ds))isOverdue=true;});
+          if(isOverdue){bg='rgba(255,125,0,.2)';}
+          else if(inPlan){bg='#E8EBF0';}
+        }
+        /* 人员行不加计划边框 */
+        if(false&&planStartIdx>=0&&planEndIdx>=0&&ci>=planStartIdx&&ci<=planEndIdx){
+          bdr='border-top:'+pTop+';border-bottom:'+pBot+';border-left:'+pLft+';border-right:'+pRgt+';box-sizing:border-box;';
+        }
+        gh+='<div data-date="'+c.ds+'" data-staff-tip="'+esc(s.nm)+'" style="float:left;width:'+colW+'px;height:38px;background:'+bg+';'+bdr+'position:relative;cursor:default">'+colorDot+(dd?'<span style="position:absolute;bottom:0;left:0;right:0;text-align:center;font-size:9px;color:rgba(255,255,255,.85);line-height:1">'+Math.round(dd.totalH)+'h</span>':'')+'</div>';
+      }
+    });
+    // 工单范围小标签（未展开时显示）
+    if(!resOpenMap[s.nm]){
+      s.tasks.forEach(function(tk){
+        if(!tk.s||!tk.e) return;
+        var tSD=new Date(tk.s);tSD.setHours(0,0,0,0);
+        var tED=new Date(tk.e);tED.setHours(23,59,59,999);
+        var tIdx=-1;
+        for(var ti=0;ti<resCols.length;ti++){if(resCols[ti].start>=tSD){tIdx=ti;break;}}
+        if(tIdx>=0){
+          gh+='<div style="position:absolute;left:'+(tIdx*colW)+'px;top:1px;font-size:9px;color:#1B6BFF;background:rgba(255,255,255,.9);padding:0 3px;border-radius:2px;white-space:nowrap;max-width:'+(colW*8)+'px;overflow:hidden;text-overflow:ellipsis;z-index:2;line-height:1.3;pointer-events:none" title="'+esc(tk.proj)+' · '+esc(tk.nm)+'">'+esc(tk.nm)+'</div>';
+        }
+      });
+    }
+    gh+='<div style="clear:both"></div></div>';
+    if(resOpenMap[s.nm]){
+      s.tasks.forEach(function(tk){
+        var firstLog=null;
+        var tkSD2=tk.s?new Date(tk.s):null;if(tkSD2)tkSD2.setHours(0,0,0,0);
+        if(tk.logs&&logDates(tk.logs).length>0){tk.logs.forEach(function(l){var ld=typeof l==='string'?l:l.d;if(!firstLog||ld<firstLog)firstLog=ld;});}
+        var isDelay=firstLog&&tkSD2&&firstLog>tkSD2.toISOString().slice(0,10);
+        gh+='<div data-staff="'+esc(s.nm)+'" data-tkproj="'+esc(tk.proj)+'" data-tknm="'+esc(tk.nm)+'" style="width:'+totalW+'px;height:30px;position:relative;border-bottom:1px solid rgba(0,0,0,.03);overflow:hidden">';
+        var tkPlanS=-1,tkPlanE=-1;
+        if(tk.s&&tk.e){
+          var tkSD=new Date(tk.s),tkED=new Date(tk.e);tkSD.setHours(0,0,0,0);tkED.setHours(23,59,59,999);
+          for(var ci2=0;ci2<resCols.length;ci2++){
+            if(tkPlanS<0&&resCols[ci2].start>=tkSD)tkPlanS=ci2;
+            if(resCols[ci2].end<=tkED)tkPlanE=ci2;
+          }
+        }
+        resCols.forEach(function(c,ci){
+          if(resViewMode==='month'){
+            var ym=c.year+'-'+(c.month<9?'0':'')+(c.month+1);
+            var tkMonthlyMap={};
+            if(tk.logs){tk.logs.forEach(function(l){
+              var ld=typeof l==='string'?l:l.d;
+              var lh2=typeof l==='string'?8:(l.h||0);
+              var lym=ld.substring(0,7);
+              if(!tkMonthlyMap[lym])tkMonthlyMap[lym]={days:0,hours:0};
+              tkMonthlyMap[lym].days++;tkMonthlyMap[lym].hours+=lh2;
+            });}
+            var tmd=tkMonthlyMap[ym];
+            var bg2='#FFFFFF';var html2='';
+            if(tmd&&tmd.days>0){
+              var density=Math.min(0.8,tmd.days/22);
+              bg2='rgba(27,107,255,'+density+')';
+              html2='<div style="font-size:9px;color:#fff;text-align:center;line-height:1.3;padding:2px">'+tmd.days+'天<br>'+Math.round(tmd.hours)+'h</div>';
+            }
+            var planBorder2='';
+            gh+='<div style="float:left;width:'+colW+'px;height:26px;background:'+bg2+';'+planBorder2+'position:relative;overflow:hidden">'+html2+'</div>';
+          } else {
+            var logged=tk.logs&&logHas(tk.logs,c.ds);
+            var tkSD=tk.s?new Date(tk.s):null,tkED=tk.e?new Date(tk.e):null;
+            if(tkSD)tkSD.setHours(0,0,0,0);if(tkED)tkED.setHours(23,59,59,999);
+            var inRange=tkSD&&tkED&&c.start>=tkSD&&c.start<=tkED;
+            var isOverrun=tkED&&c.start>tkED&&logged;
+            var bg2,bdr2='border-right:1px solid rgba(0,0,0,.04);';
+            if(isOverrun){bg2='rgba(255,125,0,.2)';}
+            else if(logged){
+              var logH=Math.round(logHoursOn(tk.logs,c.ds));
+              if(logH>8){bg2='rgba(255,125,0,.65)';}
+              else{var a=Math.max(0.25,Math.min(0.65,logH/8*0.65));bg2=tk.st==='done'?'rgba(0,180,42,'+a+')':'rgba(27,107,255,'+a+')';}
+            }
+            else if(inRange&&isDelay&&c.ds<firstLog){bg2='repeating-linear-gradient(45deg,#FF9500 0,#FF9500 2px,rgba(255,149,0,.15) 2px,rgba(255,149,0,.15) 4px)';}
+            else if(inRange){bg2='#E8EBF0';}
+            else{bg2='#FFFFFF';}
+            gh+='<div style="float:left;width:'+colW+'px;height:26px;background:'+bg2+';'+bdr2+'position:relative">'+(logged?'<span style="position:absolute;bottom:0;left:0;right:0;text-align:center;font-size:9px;color:rgba(255,255,255,.85);line-height:1">'+Math.round(logHoursOn(tk.logs,c.ds))+'h</span>':'')+'</div>';
+          }
+        });
+        gh+='<div style="clear:both"></div></div>';
+      });
+    }
+  });
+
+  var todayIdx=-1;
+  if(resViewMode==='month'){
+    var todayYM=today.getFullYear()+'-'+(today.getMonth()<9?'0':'')+(today.getMonth()+1);
+    for(var i=0;i<resCols.length;i++){if(resCols[i].ds===todayYM){todayIdx=i;break;}}
+  } else {
+    for(var i=0;i<resCols.length;i++){if(resCols[i].ds===todayStr){todayIdx=i;break;}}
+  }
+  if(todayIdx>=0){
+    gh+='<div class="gantt-today-line" style="left:'+(todayIdx*colW)+'px"></div>';
+    gh+='<div class="gantt-today-label" style="left:'+(todayIdx*colW+2)+'px">今日</div>';
+  }
+
+  var fullHtml='<div class="gantt-timeline" style="width:'+totalW+'px;position:relative">'+gh+'</div>';
+  try{resourceChart.innerHTML=fullHtml;}
+  catch(e){resourceChart.innerHTML='<div style="padding:20px;color:red">Render error: '+e.message+'</div>';}
+
+  syncScroll('listBody2','panelRight2');
+  // 同步左侧表头高度
+  var rh=document.getElementById('resListHeader');
+  var th=document.querySelector('#resourceChart .gantt-timeline__head');
+  if(rh&&th){rh.style.minHeight=th.offsetHeight+'px';rh.style.height=th.offsetHeight+'px';}
+}
+
+// ========== 工单弹窗 ==========
+function openTaskModal(pid,nidx){
+ var p=P.find(function(x){return x.id===pid;});
+ if(!p)return;
+ var nd=p.nds[nidx];if(!nd||nd.t!=='k')return;
+ var totalDays=daysB(nd.s,nd.e);
+ var loggedDays=nd.logs?logDates(nd.logs).length:0;
+ var totalH=0;if(nd.logs)nd.logs.forEach(function(l){totalH+=(typeof l==='string'?8:(l.h||0));});
+ var outLeft=new Date(nd.s)<new Date(p.s);
+ var outRight=new Date(nd.e)>new Date(p.e);
+ var outDays=0;
+ if(outLeft) outDays+=daysB(nd.s,p.s);
+ if(outRight) outDays+=daysB(p.e,nd.e);
+ var rows=[
+  {label:'计划时间',value:fmtD(nd.s)+' ~ '+fmtD(nd.e)},
+  {label:'工期',value:totalDays+'天'},
+  {label:'执行人',value:nd.as||'—'},
+  {label:'状态',value:'<span style="color:'+stColor(nd.st)+'">'+stLabel(nd.st)+'</span>'},
+  {label:'已打卡',value:loggedDays+' / '+totalDays+' 天 · '+Math.round(totalH)+'h'},
+ ];
+ var firstLog=null;if(nd.logs&&logDates(nd.logs).length>0){nd.logs.forEach(function(l){var ld=typeof l==="string"?l:l.d;if(!firstLog||ld<firstLog)firstLog=ld;});}
+ if(firstLog&&firstLog>nd.s){rows.push({label:'延迟开工',value:'<span style="color:var(--orange)">⚠ 延迟 '+(daysB(nd.s,firstLog)-1)+' 天（首次打卡 '+fmtD(firstLog)+'）</span>'});}
+ var lastLogD=null;if(nd.logs&&logDates(nd.logs).length>0){nd.logs.forEach(function(l){var ld=typeof l==="string"?l:l.d;if(!lastLogD||ld>lastLogD)lastLogD=ld;});}
+ if(lastLogD&&lastLogD>nd.e){rows.push({label:'超期执行',value:'<span style="color:var(--orange)">⚠ 超期 '+(daysB(nd.e,lastLogD)-1)+' 天（最后打卡 '+fmtD(lastLogD)+'）</span>'});}
+ if(outDays>0) rows.push({label:'超出范围',value:'<span style="color:var(--red)">⚠ 超出 '+outDays+' 天（工单计划到 '+fmtD(nd.e)+'，项目计划到 '+fmtD(p.e)+'）</span>'});
+ openModal(nd.nm,rows);
+}
+
+// ========== 导出 ==========
+function exportHTML(){
+var now=new Date();var ds=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+var fCatVal=document.getElementById('fCat').value;
+var fMgrVal=document.getElementById('fMgr').value;
+var fStVal=document.getElementById('fSt').value;
+var searchNm=(document.getElementById('searchName').value||'').trim();
+var searchMem=(document.getElementById('searchMember').value||'').trim();
+var exportData=P;
+var exportOpenMap=JSON.parse(JSON.stringify(openMap));
+var H=[];
+function w(s){H.push(s);}
+// === build cat/mgr options ===
+var catSet={},mgrSet={};
+P.forEach(function(p){catSet[p.cat]=1;if(p.mgr)mgrSet[p.mgr]=1;});
+var catOpts='',mgrOpts='';
+Object.keys(catSet).forEach(function(c){catOpts+='<option value="'+esc(c)+'"'+(c===fCatVal?' selected':'')+'>'+esc(c)+'</option>';});
+Object.keys(mgrSet).forEach(function(m){mgrOpts+='<option value="'+esc(m)+'"'+(m===fMgrVal?' selected':'')+'>'+esc(m)+'</option>';});
+
+w('<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>爱工匠 · 项目甘特图</title><style>');
+w('*{margin:0;padding:0;box-sizing:border-box}');
+w('html,body{height:100%;overflow:auto}');
+w('body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:#F3F5F8;color:#111;font-size:13px}');
+w('*{scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.15) transparent}::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:rgba(0,0,0,.15);border-radius:3px}');
+// header
+w('.hdr{background:linear-gradient(135deg,#1a1f36 0%,#2d3561 100%);padding:12px 16px;display:flex;align-items:center;justify-content:space-between}');
+w('.hdr-t{font-size:15px;font-weight:600;color:#fff;display:flex;align-items:center;gap:8px}');
+w('.hdr-d{font-size:11px;color:rgba(255,255,255,.45)}');
+// tabs
+w('.tabs{display:flex;background:#fff;border-bottom:1px solid #EBEDF0;flex-shrink:0}');
+w('.tab{padding:10px 18px;font-size:13px;color:#999;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;font-family:inherit;background:none;border-top:none;border-left:none;border-right:none}');
+w('.tab.active{color:#1B6BFF;border-bottom-color:#1B6BFF;font-weight:600}');
+// filters
+w('.filters{background:#fff;padding:8px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-bottom:1px solid #EBEDF0}');
+w('.filters select,.filters input{font-size:12px;padding:4px 8px;border:1px solid #EBEDF0;border-radius:4px;background:#F9FAFB;color:#333;font-family:inherit;outline:none}');
+w('.filters select:focus,.filters input:focus{border-color:#1B6BFF}');
+w('.filters input{min-width:120px}');
+// views
+w('.view{display:none;min-height:calc(100vh - 120px);padding:12px}');
+w('.view.active{display:block}');
+// card view
+w('.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px}');
+w('.card{background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.06);overflow:hidden;transition:box-shadow .2s}');
+w('.card:hover{box-shadow:0 2px 12px rgba(0,0,0,.1)}');
+w('.card-hd{padding:14px 16px 10px;cursor:pointer;display:flex;align-items:flex-start;justify-content:space-between;gap:8px}');
+w('.card-title{font-size:14px;font-weight:600;color:#111;display:flex;align-items:center;gap:6px;flex:1;min-width:0}');
+w('.card-tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:3px;white-space:nowrap;flex-shrink:0}');
+w('.dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex-shrink:0}');
+w('.card-meta{padding:0 16px 8px;font-size:12px;color:#666;display:flex;flex-direction:column;gap:4px}');
+w('.card-meta span{display:flex;align-items:center;gap:4px}');
+w('.card-pbar{padding:0 16px 14px}');
+w('.pbar-bg{height:6px;background:#EBEDF0;border-radius:3px;overflow:hidden}');
+w('.pbar-fill{height:100%;border-radius:3px;transition:width .4s}');
+w('.pbar-text{font-size:11px;color:#999;margin-top:3px;text-align:right}');
+w('.card-arrow{width:20px;height:20px;display:flex;align-items:center;justify-content:center;color:#999;transition:transform .2s;flex-shrink:0;font-size:12px}');
+w('.card-arrow.open{transform:rotate(90deg)}');
+w('.card-detail{max-height:0;overflow:hidden;transition:max-height .3s ease}');
+w('.card-detail.open{max-height:2000px}');
+w('.card-detail-in{padding:0 16px 14px;border-top:1px solid #EBEDF0}');
+w('.detail-section{margin-top:8px}');
+w('.detail-label{font-size:11px;color:#999;font-weight:500;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px}');
+w('.detail-item{display:flex;align-items:center;gap:6px;padding:3px 0;font-size:12px;color:#444}');
+w('.detail-item .ico{flex-shrink:0;font-size:13px}');
+w('.detail-item .info{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}');
+w('.detail-item .sub{font-size:11px;color:#999;flex-shrink:0}');
+w('.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;color:#999;gap:8px}');
+// gantt view
+w('.gantt-wrap{display:flex;height:calc(100vh - 120px);overflow:hidden;background:#fff}');
+w('.g-panel-l{display:flex;flex-direction:column;background:#fff;box-shadow:1px 0 3px rgba(0,0,0,.04);flex-shrink:0;overflow:hidden}');
+w('.g-list-hd{display:flex;border-bottom:2px solid #EBEDF0;font-size:11px;color:#999;font-weight:500;background:#F5F7FA;align-items:flex-end}');
+w('.g-list-bd{flex:1;overflow-y:auto}');
+w('.g-col-name{min-width:100px;padding:0 8px;display:flex;align-items:center;justify-content:flex-start;flex:1;min-width:0}');
+w('.g-col-date{width:120px;display:flex;align-items:center;justify-content:center}.g-col-days{width:50px;display:flex;align-items:center;justify-content:center}.g-col-res{width:80px;display:flex;align-items:center;justify-content:center}.g-col-st{width:40px;display:flex;align-items:center;justify-content:center}');
+w('.g-prow{display:flex;align-items:center;border-bottom:1px solid #EBEDF0;cursor:pointer;height:38px;border-left:3px solid transparent}');
+w('.g-prow:hover{background:#F5F7FA;border-left-color:#1B6BFF}.g-prow.exp{background:#FAFBFD;border-left-color:#1B6BFF}');
+w('.g-nrow{display:flex;align-items:center;height:30px;border-bottom:1px solid rgba(0,0,0,.03)}');
+w('.g-nrow.ms{background:#F8F9FB}.g-nrow.tk{background:#fff;cursor:pointer;border-left:3px solid transparent}.g-nrow.tk:hover{background:#FAFBFD;border-left-color:#1B6BFF}');
+w('.g-nrow.sel,.g-node.sel{background:rgba(27,107,255,.06)!important}.g-nrow.sel{border-left:2px solid #1B6BFF}');
+w('.exp-btn{width:16px;height:16px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;border:none;background:transparent}');
+w('.exp-btn:hover{background:#F5F7FA}.exp-btn svg{width:10px;height:10px;transition:transform .2s}.exp-btn.open svg{transform:rotate(90deg)}');
+w('.tag{display:inline-block;font-size:10px;padding:1px 5px;border-radius:2px;margin-left:4px}');
+w('.g-right{flex:1;overflow:auto;position:relative}');
+w('.g-tl{display:flex;flex-direction:column;position:relative;height:100%}');
+w('.g-tl-hd{position:sticky;top:0;background:#F5F7FA;z-index:10;display:flex;flex-direction:column}');
+w('.g-tl-row{display:flex;min-height:26px}.g-tl-row--yr{border-bottom:1px solid #EBEDF0}');
+w('.g-tl-cell{text-align:center;font-size:11px;color:#999;border-left:1px solid rgba(0,0,0,.04);display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}');
+w('.g-tl-grid{flex:1;position:relative;overflow:hidden}.g-tl-grid>div{position:absolute;top:0;bottom:0;border-left:1px solid rgba(0,0,0,.04)}');
+w('.g-today{position:absolute;top:0;bottom:0;width:2px;background:#FF4D4F;z-index:8}');
+w('.g-row{height:38px;border-bottom:1px solid #EBEDF0;position:relative}');
+w('.g-node{height:30px;border-bottom:1px solid rgba(0,0,0,.03);position:relative}');
+w('.g-scale-bar{position:absolute;bottom:0;left:0;right:0;padding:4px 8px;display:flex;gap:4px;justify-content:flex-end;background:linear-gradient(transparent,rgba(255,255,255,.9));z-index:12;pointer-events:none}');
+w('.g-scale-bar button{pointer-events:auto}');
+w('.sbtn{padding:3px 10px;font-size:12px;border:1px solid #EBEDF0;border-radius:4px;background:#fff;color:#444;cursor:pointer;font-family:inherit}.sbtn:hover{background:#F5F7FA}');
+// mobile
+w('@media(max-width:767px){');
+w('.cards{grid-template-columns:1fr}');
+w('.g-panel-l{display:none!important}');
+w('.g-right{flex:1}');
+w('.g-row,.g-node{padding-left:4px}');
+w('.g-row-name,.g-node-name{position:absolute;left:0;top:0;bottom:0;width:70px;display:flex;align-items:center;padding-left:4px;font-size:10px;color:#666;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;z-index:4;background:linear-gradient(90deg,#fff 60%,transparent);pointer-events:none}');
+w('.g-bar-inner{left:72px!important}');
+w('.g-scale-bar{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);background:#fff;border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,.15);padding:6px 10px;z-index:100;border:1px solid #EBEDF0}');
+w('.filters{flex-direction:column;align-items:stretch}');
+w('.filters input{min-width:0}');
+w('}');
+w('</style></head><body>');
+// header
+w('<div class="hdr"><div class="hdr-t"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="2" y="2" width="9" height="9" rx="2" fill="rgba(255,255,255,.85)"/><rect x="13" y="2" width="9" height="9" rx="2" fill="rgba(255,255,255,.5)"/><rect x="2" y="13" width="9" height="9" rx="2" fill="rgba(255,255,255,.5)"/><rect x="13" y="13" width="9" height="9" rx="2" fill="rgba(255,255,255,.25)"/></svg>爱工匠 · 项目甘特图</div><div class="hdr-d">'+ds+'</div></div>');
+// tabs
+w('<div class="tabs"><button class="tab active" id="tabCards" onclick="switchView(\'cards\')">📋 项目列表</button><button class="tab" id="tabGantt" onclick="switchView(\'gantt\')">📊 甘特图</button></div>');
+// filters
+w('<div class="filters"><select id="fCat" onchange="applyFilter()"><option value="">全部类型</option>'+catOpts+'</select><select id="fMgr" onchange="applyFilter()"><option value="">全部经理</option>'+mgrOpts+'</select><select id="fSt" onchange="applyFilter()"><option value="">全部状态</option><option value="running"'+(fStVal==='running'?' selected':'')+'>执行中</option><option value="done"'+(fStVal==='done'?' selected':'')+'>已完成</option></select><input id="searchName" placeholder="搜索项目名..." value="'+esc(searchNm)+'" oninput="applyFilter()"></div>');
+// card view
+w('<div class="view active" id="viewCards"><div class="cards" id="cardsWrap"></div></div>');
+// gantt view
+w('<div class="view" id="viewGantt"><div class="gantt-wrap">');
+w('<div class="g-panel-l" id="gPanelL"><div class="g-list-hd" id="gListHd" style="height:52px"><div class="g-col-name" style="flex:1">名称</div><div class="g-col-date">计划时间</div><div class="g-col-days">工期</div><div class="g-col-res">资源</div><div class="g-col-st">状态</div></div><div class="g-list-bd" id="gListBd"></div></div>');
+w('<div class="g-right" id="gRight"><div id="ganttChart"><div class="empty">暂无项目数据</div></div>');
+w('<div class="g-scale-bar" id="scaleBar"></div>');
+w('</div></div></div>');
+
+// === JS ===
+w('<script>');
+w('var P='+JSON.stringify(exportData)+';');
+w('var STMAP='+JSON.stringify(STMAP)+';');
+w('var CATCLS='+JSON.stringify(CATCLS)+';');
+w('var scale="'+scale+'";var timeVal="'+timeVal+'";');
+w('var openMap='+JSON.stringify(exportOpenMap)+';');
+w('var _gCols=[];var _gColW=80;var _gTotalW=0;var _gRange={s:0,e:0};');
+w('var _view="cards";');
+// helpers
+w(esc.toString());
+w(daysB.toString());
+w(logDates.toString());
+w(logHoursOn.toString());
+w(stColor.toString());
+w(fmtD.toString());
+w(pctIn.toString());
+w(buildGanttCols.toString());
+w(getTimeWindow.toString());
+
+w('function filtered(){return P.filter(function(p){var fCat=document.getElementById("fCat").value;var fMgr=document.getElementById("fMgr").value;var fSt=document.getElementById("fSt").value;var sn=(document.getElementById("searchName").value||"").trim().toLowerCase();if(fCat&&p.cat!==fCat)return false;if(fMgr&&p.mgr!==fMgr)return false;if(fSt==="done"&&p.pct<100)return false;if(fSt==="running"&&p.pct>=100)return false;var tw=getTimeWindow();if(tw){var ps=new Date(p.s);if(ps<tw.s||ps>tw.e)return false;}if(sn&&p.nm.toLowerCase().indexOf(sn)<0)return false;return true;});}');
+
+// switchView
+w('function switchView(v){_view=v;document.getElementById("tabCards").classList.toggle("active",v==="cards");document.getElementById("tabGantt").classList.toggle("active",v==="gantt");document.getElementById("viewCards").style.display=v==="cards"?"block":"none";document.getElementById("viewGantt").style.display=v==="gantt"?"block":"none";if(v==="cards")renderCards();else renderGantt();}');
+
+// applyFilter
+w('function applyFilter(){if(_view==="cards")renderCards();else renderGantt();}');
+
+// renderCards
+w('function renderCards(){var list=filtered();var el=document.getElementById("cardsWrap");if(!list.length){el.innerHTML="<div class=\\"empty\\">暂无匹配项目</div>";return;}var h="";list.forEach(function(p){var stCls=p.pct>=100?"done":p.pct>0?"running":"pending";var cc=CATCLS[p.cat]||"#999";var isOpen=!!openMap[p.id];h+="<div class=\\"card\\"><div class=\\"card-hd\\" onclick=\\"toggleCard("+p.id+")\\"><div class=\\"card-title\\"><span class=\\"dot\\" style=\\"background:"+stColor(stCls)+"\\"></span><span style=\\"overflow:hidden;text-overflow:ellipsis;white-space:nowrap\\">"+esc(p.nm)+"</span><span class=\\"card-tag\\" style=\\"background:"+cc+"18;color:"+cc+"\\">"+esc(p.cat)+"</span></div><span class=\\"card-arrow"+(isOpen?" open":"")+"\\">▶</span></div>";h+="<div class=\\"card-meta\\">";h+="<span>📅 "+fmtD(p.s)+" ~ "+fmtD(p.e)+"（"+daysB(p.s,p.e)+"天）</span>";h+="<span>👤 "+esc(p.mgr)+"</span>";h+="</div>";h+="<div class=\\"card-pbar\\"><div class=\\"pbar-bg\\"><div class=\\"pbar-fill\\" style=\\"width:"+p.pct+"%;background:"+(p.pct>=100?"#00B42A":"#1B6BFF")+"\\"></div></div><div class=\\"pbar-text\\">"+p.pct+"%</div></div>";h+="<div class=\\"card-detail"+(isOpen?" open":"")+"\\" id=\\"cd"+p.id+"\\"><div class=\\"card-detail-in\\">";if(isOpen){var ms=p.nds.filter(function(n){return n.t==="m";});var ts=p.nds.filter(function(n){return n.t!=="m";});if(ms.length){h+="<div class=\\"detail-section\\"><div class=\\"detail-label\\">里程碑</div>";ms.forEach(function(m){var done=m.st==="done";h+="<div class=\\"detail-item\\"><span class=\\"ico\\" style=\\"color:"+(done?"#1B6BFF":"#ccc")+"\\">◆</span><span class=\\"info\\">"+esc(m.nm)+"</span><span class=\\"sub\\">"+(m.d?fmtD(m.d):"—")+"</span><span class=\\"dot\\" style=\\"background:"+stColor(m.st||"pending")+"\\"></span></div>";});h+="</div>";}if(ts.length){h+="<div class=\\"detail-section\\"><div class=\\"detail-label\\">工单</div>";ts.forEach(function(t){h+="<div class=\\"detail-item\\"><span class=\\"dot\\" style=\\"background:"+stColor(t.st||"pending")+"\\"></span><span class=\\"info\\">"+esc(t.nm)+"</span><span class=\\"sub\\">"+(t.s&&t.e?fmtD(t.s)+"~"+fmtD(t.e):"")+" "+esc(t.as||"")+"</span></div>";});h+="</div>";}}h+="</div></div></div>";});el.innerHTML=h;}');
+
+w('function toggleCard(id){openMap[id]=!openMap[id];renderCards();}');
+
+// renderGantt (same logic as original but adapted for gantt-view)
+w('function renderGantt(){var list=filtered();var groups=buildGanttCols();var n=_gCols.length;if(n===0)return;var container=document.getElementById("ganttChart");var containerW=container.parentElement.offsetWidth||800;_gColW=Math.max(24,containerW/n);_gTotalW=n*_gColW;var today=new Date();today.setHours(0,0,0,0);var todayPct=pctIn(today,_gRange.s,_gRange.e);var headH=(scale==="day")?78:52;var headEl=document.getElementById("gListHd");if(headEl)headEl.style.height=headH+"px";');
+// left list
+w('var lh="";list.forEach(function(p){var isOpen=!!openMap[p.id];var stCls=p.pct>=100?"done":p.pct>0?"running":"pending";var cc=CATCLS[p.cat]||"#999";lh+="<div class=\\"g-prow"+(isOpen?" exp":"")+"\\" onclick=\\"toggleGanttProj("+p.id+")\\"><div style=\\"display:flex;align-items:center;flex:1;min-width:0;padding:0 4px 0 2px\\"><button class=\\"exp-btn"+(isOpen?" open":"")+"\\"><svg viewBox=\\"0 0 10 10\\" fill=\\"none\\"><path d=\\"M3 1l5 4-5 4\\" stroke=\\""+stColor(stCls)+"\\" stroke-width=\\"1.5\\" stroke-linecap=\\"round\\" stroke-linejoin=\\"round\\"/></svg></button><div class=\\"g-col-name\\" style=\\"flex:1;min-width:100px;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center\\"><span style=\\"overflow:hidden;text-overflow:ellipsis;white-space:nowrap\\" title=\\""+esc(p.nm)+"\\">"+esc(p.nm)+"</span><span class=\\"tag\\" style=\\"background:"+cc+"22;color:"+cc+"\\">"+esc(p.cat)+"</span></div><div class=\\"g-col-date\\" style=\\"width:120px;text-align:center;font-size:11px;color:#444\\">"+fmtD(p.s)+" ~ "+fmtD(p.e)+"</div><div class=\\"g-col-days\\" style=\\"width:50px;text-align:center;font-size:11px;color:#444\\">"+daysB(p.s,p.e)+"天</div><div class=\\"g-col-res\\" style=\\"width:80px;text-align:center;font-size:11px\\">"+esc(p.mgr)+"</div><div class=\\"g-col-st\\" style=\\"width:40px;display:flex;justify-content:center\\"><span class=\\"dot\\" style=\\"background:"+stColor(stCls)+"\\"></span></div></div></div>";if(isOpen){p.nds.forEach(function(nd,ni){var ns=nd.st||"pending";if(nd.t==="m"){if(!nd.d)return;lh+="<div class=\\"g-nrow ms\\" data-rid=\\""+p.id+"_"+ni+"\\"><span style=\\"color:"+(ns==="done"?"#1B6BFF":"#ccc")+";font-size:14px;margin:0 4px 0 3px;flex-shrink:0\\">◆</span><div class=\\"g-col-name\\" style=\\"flex:1;min-width:100px;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:#444\\">"+esc(nd.nm)+"</div><div class=\\"g-col-date\\" style=\\"width:120px;text-align:center;font-size:11px;color:#999\\">"+(nd.d?fmtD(nd.d):"—")+"</div><div class=\\"g-col-days\\" style=\\"width:50px\\"></div><div class=\\"g-col-res\\" style=\\"width:80px\\"></div><div class=\\"g-col-st\\" style=\\"width:40px;display:flex;justify-content:center\\"><span class=\\"dot\\" style=\\"background:"+stColor(ns)+"\\"></span></div></div>";}else{lh+="<div class=\\"g-nrow tk\\" data-rid=\\""+p.id+"_"+ni+"\\"><div style=\\"display:flex;align-items:center;flex:1;min-width:0;padding-left:3px\\"><span style=\\"flex-shrink:0;width:18px\\"></span><div class=\\"g-col-name\\" style=\\"flex:1;min-width:100px;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px\\">"+esc(nd.nm)+"</div><div class=\\"g-col-date\\" style=\\"width:120px;text-align:center;font-size:11px;color:#444\\">"+fmtD(nd.s)+" ~ "+fmtD(nd.e)+"</div><div class=\\"g-col-days\\" style=\\"width:50px;text-align:center;font-size:11px;color:#444\\">"+daysB(nd.s,nd.e)+"天</div><div class=\\"g-col-res\\" style=\\"width:80px;text-align:center;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap\\">"+esc(nd.as||"")+"</div><div class=\\"g-col-st\\" style=\\"width:40px;display:flex;justify-content:center\\"><span class=\\"dot\\" style=\\"background:"+stColor(ns)+"\\"></span></div></div></div>";}});}document.getElementById("gListBd").innerHTML=lh||"<div class=\\"empty\\">暂无项目数据</div>";');
+// gantt chart
+w('var gh="";gh+="<div class=\\"g-tl-hd\\" style=\\"width:"+_gTotalW+"px\\">";if(groups.yearGroups&&groups.yearGroups.length){gh+="<div class=\\"g-tl-row g-tl-row--yr\\">";groups.yearGroups.forEach(function(g){gh+="<div class=\\"g-tl-cell\\" style=\\"width:"+(g.end-g.start)*_gColW+"px\\">"+esc(g.label)+"</div>";});gh+="</div>";}gh+="<div class=\\"g-tl-row\\">";if(scale==="day"){var mg=groups.monthGroups||[];mg.forEach(function(g,i){var mEnd=i<mg.length-1?mg[i+1].start:n;gh+="<div class=\\"g-tl-cell\\" style=\\"width:"+(mEnd-g.start)*_gColW+"px\\">"+esc(g.label)+"</div>";});gh+="</div><div class=\\"g-tl-row\\">";_gCols.forEach(function(c){gh+="<div class=\\"g-tl-cell\\" style=\\"width:"+_gColW+"px\\">"+esc(c.label)+"</div>";});}else{_gCols.forEach(function(c){gh+="<div class=\\"g-tl-cell\\" style=\\"width:"+_gColW+"px\\">"+esc(c.label)+"</div>";});}gh+="</div></div>";gh+="<div class=\\"g-tl-grid\\" style=\\"width:"+_gTotalW+"px\\">";_gCols.forEach(function(c,i){gh+="<div style=\\"left:"+i*_gColW+"px\\"></div>";});if(todayPct>=0&&todayPct<=100)gh+="<div class=\\"g-today\\" style=\\"left:"+todayPct+"%\\"></div>";gh+="</div>";');
+w('var isMobile=window.innerWidth<768;list.forEach(function(p){var isOpen=!!openMap[p.id];var pL=pctIn(p.s,_gRange.s,_gRange.e);var pR=pctIn(p.e,_gRange.s,_gRange.e);var pW=pR-pL;var barColor=p.pct>=100?(new Date(p.e)>new Date(Date.now()-30*864e5)?"#00B42A":"#B8C1CC"):"#1B6BFF";var msPos=[];p.nds.forEach(function(nd){if(nd.t==="m"&&nd.d&&nd.st==="done"){var pos=pctIn(nd.d,_gRange.s,_gRange.e);var rel=pW>0?(pos-pL)/pW*100:0;rel=Math.max(0,Math.min(100,rel));msPos.push({pos:rel,nm:nd.nm,d:nd.d});}});gh+="<div class=\\"g-row\\" data-gp=\\""+p.id+"\\" style=\\"width:"+_gTotalW+"px;height:38px\\">";if(isMobile)gh+="<div class=\\"g-row-name\\">"+esc(p.nm.substring(0,4))+"</div>";gh+="<div class=\\"g-bar-inner\\" style=\\"position:absolute;left:"+pL+"%;width:"+pW+"%;top:8px;height:22px;background:rgba(27,107,255,.08);border:1.5px solid rgba(27,107,255,.3);border-radius:6px\\"><div style=\\"width:"+p.pct+"%;height:100%;background:"+barColor+";border-radius:4px 0 0 4px\\"></div>";msPos.forEach(function(ms){gh+="<div style=\\"position:absolute;left:calc("+ms.pos+"% - 5px);top:50%;margin-top:-5px;width:10px;height:10px;background:#fff;border:1.5px solid "+barColor+";transform:rotate(45deg);z-index:3\\" title=\\""+esc(ms.nm)+" "+fmtD(ms.d)+"\\"></div>";});gh+="<span style=\\"position:absolute;right:-36px;top:50%;transform:translateY(-50%);font-size:10px;color:"+(p.pct>=100?"#444":"#1B6BFF")+";font-weight:600;z-index:2\\">"+p.pct+"%</span></div></div>";if(isOpen){p.nds.forEach(function(nd,ni){var rowH=30;var tColor=nd.st==="done"?"#00B42A":nd.st==="running"?"#1B6BFF":"#B8C1CC";if(nd.t==="m"){if(!nd.d)return;gh+="<div class=\\"g-node\\" data-rid=\\""+p.id+"_"+ni+"\\" style=\\"width:"+_gTotalW+"px;height:"+rowH+"px\\">";if(isMobile)gh+="<div class=\\"g-node-name\\">◆"+esc(nd.nm.substring(0,3))+"</div>";var mP=pctIn(nd.d,_gRange.s,_gRange.e);var done=nd.st==="done";gh+="<div style=\\"position:absolute;left:calc("+mP+"% - 8px);top:"+(rowH/2-8)+"px;width:16px;height:16px;background:"+(done?"#1B6BFF":"#fff")+";border:2px solid "+(done?"#1B6BFF":"#ccc")+";transform:rotate(45deg);z-index:3\\" title=\\""+esc(nd.nm)+" "+fmtD(nd.d)+"\\"></div></div>";}else if(nd.s&&nd.e){var lastLog=null;if(nd.logs&&logDates(nd.logs).length>0){logDates(nd.logs).forEach(function(l){if(!lastLog||l>lastLog)lastLog=l;});}var actualEnd=lastLog&&lastLog>nd.e?lastLog:nd.e;var tL=pctIn(nd.s,_gRange.s,_gRange.e);var tR=pctIn(actualEnd,_gRange.s,_gRange.e);var tW=tR-tL;gh+="<div class=\\"g-node\\" data-rid=\\""+p.id+"_"+ni+"\\" style=\\"width:"+_gTotalW+"px;height:"+rowH+"px\\">";if(isMobile)gh+="<div class=\\"g-node-name\\">"+esc(nd.nm.substring(0,4))+"</div>";if(tW>0){var planEnd=nd.e;if(nd.t==="k"&&nd.logs&&logDates(nd.logs).length>0){nd.logs.forEach(function(l){var ld=typeof l==="string"?l:l.d;if(ld>planEnd)planEnd=ld;});}var pEnd=pctIn(planEnd,_gRange.s,_gRange.e);var planW=pEnd-tL;gh+="<div class=\\"g-bar-inner\\" style=\\"position:absolute;left:"+tL+"%;width:"+tW+"%;top:"+(rowH/2-6)+"px;height:12px;background:"+tColor+";border-radius:3px;z-index:2\\"><span style=\\"position:absolute;right:-30px;top:-1px;font-size:10px;color:#999;white-space:nowrap\\">"+esc(nd.nm.substring(0,4))+"</span>";if(planW>tW){gh+="<div style=\\"position:absolute;right:0;top:0;width:"+((planW-tW)/tW*100)+"%;height:100%;background:repeating-linear-gradient(45deg,#ddd 0,#ddd 2px,transparent 2px,transparent 4px);border-radius:0 3px 3px 0\\"></div>";}gh+="</div>";}gh+="</div>";}});}});container.innerHTML=gh;');
+// scroll sync
+w('var gR=document.getElementById("gRight");if(gR){gR.addEventListener("scroll",function(){var heads=document.querySelectorAll(".g-tl-hd");heads.forEach(function(h){h.style.transform="translateX("+(-gR.scrollLeft)+"px)";});});}var gLB=document.getElementById("gListBd");if(gLB&&gR){gLB.addEventListener("scroll",function(){gR.scrollTop=gLB.scrollTop;});}');
+w('}');
+w('function toggleGanttProj(id){openMap[id]=!openMap[id];renderGantt();}');
+// scale bar
+w('function renderScaleBar(){var sb=document.getElementById("scaleBar");var scales=[["month","月"],["quarter","季"]];sb.innerHTML="";scales.forEach(function(s){var btn=document.createElement("button");btn.className="sbtn";btn.textContent=s[1];if(s[0]===scale){btn.style.cssText="background:#1B6BFF;color:#fff;border-color:#1B6BFF";}btn.onclick=function(){scale=s[0];renderGantt();renderScaleBar();};sb.appendChild(btn);});}');
+
+w('window.addEventListener("resize",function(){if(_view==="gantt")renderGantt();});');
+w('renderCards();renderScaleBar();');
+w('<\/script></body></html>');
+
+var html=H.join('\n');
+var blob=new Blob([html],{type:'text/html;charset=utf-8'});
+var url=URL.createObjectURL(blob);
+var a=document.createElement('a');a.href=url;a.download='项目甘特图_'+ds+'.html';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+}
+
+// ========== 初始化 ==========
+initBtnGroup('timeGroup', setTime);
+initBtnGroup('scaleGroup', setScale);
+document.addEventListener('click', function(e){
+ var panel = document.getElementById('calPanel');
+ var trigger = document.querySelector('[data-v="custom"]');
+ if(panel && !panel.contains(e.target) && trigger && !trigger.contains(e.target)){
+  calClose();
+ }
+});
+document.addEventListener('keydown', function(e){if(e.key==='Escape')closeModal();});
+initFilters();
+initResizer('resizer', 'panelLeft', 'gantt-panel-width');
+initResizer('resizer2', 'panelLeft2', 'gantt-panel-width-resource');
+syncScroll('listBody', 'panelRight');
+syncScroll('listBody2', 'panelRight2');
+render();
+</script>
+<div id="resTooltip" style="display:none;position:fixed;z-index:999;background:#fff;border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,.15);padding:12px 14px;font-size:12px;min-width:200px;max-width:320px;pointer-events:none"></div>
+</body>
+</html>
